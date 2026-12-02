@@ -1,0 +1,6 @@
+# Builds, caches et journaux
+__pycache__/
+build/
+dist/
+journaux/
+*.log
