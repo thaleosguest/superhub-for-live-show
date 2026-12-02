@@ -71,6 +71,11 @@ if os.path.isdir(os.path.join(SB, "sb")):
     ext = cfg["xtouch"]["devices"][1]
     check("sb : écrit", ext["ip"] == "10.0.0.27" and ext["port"] == 5010 and ext["actif"] is False
           and cfg["mode_depart"] == "lv1" and cfg["verrou"]["pairs"] == ["100.64.0.10", "100.64.0.20"])
+    page.fd.setChecked(False)
+    page.fd_exe["lumiere"].setText("autre.exe")
+    page.appliquer(reg)
+    fd = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))["fenetre_devant"]
+    check("sb : fenêtre devant", fd == {"actif": False, "lv1": "eMotion LV1.exe", "lumiere": "autre.exe"})
     ip.setText("10.0.0.300")
     check("sb : IP refusée", any("10.0.0.300" in e for e in page.valider()))
 else:

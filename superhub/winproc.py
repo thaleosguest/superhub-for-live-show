@@ -88,6 +88,24 @@ def pids_de(exe):
     return out
 
 
+def pids_nom(exe):
+    """Numéros des processus dont l'exe porte ce nom (« qlcplus5.exe »), où qu'il soit installé."""
+    if not WIN or not exe:
+        return []
+    k32 = _k32()
+    tab = (wintypes.DWORD * 4096)()
+    n = wintypes.DWORD()
+    if not k32.K32EnumProcesses(tab, ctypes.sizeof(tab), ctypes.byref(n)):
+        return []
+    nom = os.path.basename(exe).lower()
+    out = []
+    for pid in tab[: n.value // ctypes.sizeof(wintypes.DWORD)]:
+        img = pid and _image(k32, pid)
+        if img and os.path.basename(img).lower() == nom:
+            out.append(int(pid))
+    return out
+
+
 def pids_ligne(fragment):
     """Processus dont la ligne de commande contient ce texte (super bridge lancé par py : l'exe est python.exe).
     Passe par WMI (PowerShell, ~1 s) : réservé à l'arrêt d'un module lancé hors du hub."""

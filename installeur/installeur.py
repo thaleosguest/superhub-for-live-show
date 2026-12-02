@@ -21,7 +21,7 @@ import sys
 import threading
 
 APP = "SuperHub for Live Show"
-VERSION = "0.1.0"
+VERSION = "0.1.2"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
@@ -174,7 +174,7 @@ def fenetre(mode):
         root.destroy()
         return
     ttk.Label(f, text="Installs SuperHub and its modules (X32 Gain Recall 3.2.1, XTouch-LV1 0.9.2,\n"
-                      "Super Bridge 0.3.4, Push → Arena 0.2.3) in:\n%s" % CIBLE).grid(sticky="w", pady=(6, 8))
+                      "Super Bridge 0.3.5, Push → Arena 0.2.3) in:\n%s" % CIBLE).grid(sticky="w", pady=(6, 8))
     v_bureau = tk.BooleanVar(value=True)
     v_xt = tk.BooleanVar(value=os.path.isdir(XTOUCH_TC))
     v_sb = tk.BooleanVar(value=os.path.exists(SB_PERSO))

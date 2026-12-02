@@ -64,6 +64,8 @@ DEFAUTS = [
         "detect": {"mutex": "Local\\XTouchLV1_Bridge"},
         "arret": {"evenement": "Local\\superhub-xtouch-quit"},           # 0.9.2 et plus ; avant : arrêt forcé
         "journal": [PROGRAMS + r"\XTouch-LV1\xtouch_journal_*.txt"],
+        "compagnon": {"nom": "eMotion LV1", "actif": True,
+                      "exe": r"C:\Program Files (x86)\Waves\eMotion LV1\eMotion LV1.exe", "args": []},
         "admin": True,
     },
     {
@@ -77,6 +79,9 @@ DEFAUTS = [
         "detect": {"mutex": "Local\\pavjs_superbridge_coeur"},
         "arret": {"evenement": "Local\\superhub-superbridge-quit"},      # contrat « mode hub » (H2)
         "journal": [r"C:\superbridge\journaux\*.txt"],
+        # Application ouverte au Start si elle ne tourne pas (jamais fermée par le hub) : QLC+ avec l'accès web (-w)
+        "compagnon": {"nom": "QLC+", "actif": True, "exe": r"C:\QLC+5\qlcplus5.exe",
+                      "args": ["-w", "-o", r"C:\superbridge\qlcplus\pavjs_SyncTest_portable.qxw"]},
         "admin": False,
     },
     {
@@ -89,6 +94,9 @@ DEFAUTS = [
         "detect": {"mutex": "Local\\push-xtouch-resolume"},
         "arret": {"evenement": "Local\\push-xtouch-resolume-quit"},
         "journal": [r"%APPDATA%\push-xtouch-resolume\logs\pxr.log"],
+        # Arena sur CE PC seulement (aujourd'hui il tourne sur pc-pavjs) : désactivé par défaut
+        "compagnon": {"nom": "Resolume Arena", "actif": False, "exe": r"C:\Program Files\Resolume Arena\Arena.exe",
+                      "args": []},
         "admin": False,
     },
 ]
@@ -160,7 +168,8 @@ def definitions_demo(python, racine):
     out = []
     for d in definitions():
         verrou = "Local\\SuperHubDemo_" + d["id"]
-        m = dict(d, exe="", ligne="", journal=[], admin=False, cwd=racine, detect={"mutex": verrou}, arret={})
+        m = dict(d, exe="", ligne="", journal=[], admin=False, cwd=racine, detect={"mutex": verrou}, arret={},
+                 compagnon={}, actions_hub=[], adaptateur=None)      # démo : jamais les vraies applications
         m["cmd"] = [python, "-m", "superhub.factice", verrou]
         if d["id"] in ("pxr", "gainrecall"):
             m["cmd"].append(verrou + "_quit")
@@ -332,7 +341,31 @@ class Module:
         return env
 
     # -- démarrage / arrêt ---------------------------------------------------------------------------------------
+    def ouvrir_compagnon(self):
+        """Ouvre l'application qui va avec le module (QLC+, LV1…) si elle ne tourne pas. Jamais fermée par le hub.
+        Renvoie True si elle a été lancée."""
+        c = self.d.get("compagnon") or {}
+        exe = c.get("exe")
+        if not (c.get("actif") and exe):
+            return False
+        if winproc.pids_nom(exe):
+            return False                                   # déjà ouverte : on n'y touche pas
+        if not os.path.exists(exe):
+            self.log("%s : %s introuvable (%s)." % (self.d["nom"], c.get("nom", exe), exe))
+            return False
+        cmd = [exe] + list(c.get("args") or [])
+        try:                                               # détachée (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
+            subprocess.Popen(cmd, cwd=os.path.dirname(exe), close_fds=True,
+                             creationflags=(0x00000008 | 0x00000200) if winproc.WIN else 0)
+        except OSError as e:
+            self.log("%s : %s pas lancé (%s)." % (self.d["nom"], c.get("nom", exe), e))
+            return False
+        self.log("%s : %s ouvert (%s)." % (self.d["nom"], c.get("nom", exe), subprocess.list2cmdline(cmd)))
+        return True
+
     def demarrer(self):
+        if not self.en_marche():
+            self.ouvrir_compagnon()
         with self.verrou:
             if self.en_marche() or self.etat == ARRET or detecte(self.d):
                 return False

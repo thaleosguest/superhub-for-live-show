@@ -44,6 +44,19 @@ class PageProgramme(QWidget):
         note = QLabel("Used the next time SuperHub starts this module.")
         note.setObjectName("role")
         f.addRow("", note)
+        # application compagnon (QLC+, LV1, Arena) : ouverte au Start si elle ne tourne pas, jamais fermée par le hub
+        self.comp = None
+        c = mod.d.get("compagnon") or {}
+        if c.get("exe") or [x for x in M.DEFAUTS if x["id"] == mod.id and x.get("compagnon")]:
+            nom = c.get("nom") or "the app"
+            self.comp = QCheckBox("When starting, also open %s if it isn't running (never closed by SuperHub)" % nom)
+            self.comp.setChecked(bool(c.get("actif")))
+            f.addRow("Companion", self.comp)
+            self.comp_exe = QLineEdit(c.get("exe") or "")
+            f.addRow("%s program" % nom, self.comp_exe)
+            self.comp_args = QLineEdit(subprocess.list2cmdline(c.get("args") or []))
+            f.addRow("%s arguments" % nom, self.comp_args)
+            self.comp_nom = nom
 
     def _parcourir(self):
         chemin, _ = QFileDialog.getOpenFileName(self, "Program", os.path.dirname(self.exe.text()),
@@ -56,6 +69,11 @@ class PageProgramme(QWidget):
         self.exe.setText(d["cmd"][0])
         self.args.setText(subprocess.list2cmdline(d["cmd"][1:]))
         self.cwd.setText(d.get("cwd") or "")
+        if self.comp is not None:
+            c = d.get("compagnon") or {}
+            self.comp.setChecked(bool(c.get("actif")))
+            self.comp_exe.setText(c.get("exe") or "")
+            self.comp_args.setText(subprocess.list2cmdline(c.get("args") or []))
 
     def valider(self):
         return [] if self.exe.text().strip() else ["Program: empty"]
@@ -75,6 +93,13 @@ class PageProgramme(QWidget):
         if cwd != M._x(defaut.get("cwd") or ""):
             over["cwd"] = cwd
         self.mod.d["cmd"], self.mod.d["cwd"] = cmd, cwd
+        over.pop("compagnon", None)
+        if self.comp is not None:
+            comp = {"nom": self.comp_nom, "actif": self.comp.isChecked(), "exe": self.comp_exe.text().strip(),
+                    "args": winproc.decouper_ligne(self.comp_args.text())}
+            if comp != M._x(defaut.get("compagnon") or {}):
+                over["compagnon"] = comp
+            self.mod.d["compagnon"] = comp
         if "exe" in over:
             self.mod.d["exe"] = over["exe"]
         elif defaut.get("exe"):
@@ -164,6 +189,23 @@ class PageSuperBridge(QWidget):
             self.ch[cle] = (ip, port)
         v.addWidget(g2)
 
+        fd = self.cfg.get("fenetre_devant")                # super bridge 0.3.5 et plus
+        self.fd = None
+        if isinstance(fd, dict):
+            g4 = QGroupBox("On SHIFT + DISPLAY (mode switch)")
+            f4 = QGridLayout(g4)
+            self.fd = QCheckBox("Bring the window of the mode to the front")
+            self.fd.setChecked(bool(fd.get("actif")))
+            f4.addWidget(self.fd, 0, 0, 1, 2)
+            self.fd_exe = {}
+            for row, (cle, texte) in enumerate((("lv1", "LV1 mode: program"), ("lumiere", "Lights mode: program")), 1):
+                f4.addWidget(QLabel(texte), row, 0)
+                e = QLineEdit(str(fd.get(cle) or ""))
+                e.setPlaceholderText("e.g. eMotion LV1.exe" if cle == "lv1" else "e.g. qlcplus5.exe")
+                f4.addWidget(e, row, 1)
+                self.fd_exe[cle] = e
+            v.addWidget(g4)
+
         g3 = QGroupBox("Only one core on the network")
         f3 = QVBoxLayout(g3)
         f3.addWidget(QLabel("Other PCs to warn (IPs, comma separated, e.g. over Tailscale)"))
@@ -205,6 +247,9 @@ class PageSuperBridge(QWidget):
             ip, port = self.ch[cle]
             cfg[cle]["ip"], cfg[cle]["port"] = ip.text().strip(), port.value()
         cfg["verrou"]["pairs"] = [p.strip() for p in self.pairs.text().split(",") if p.strip()]
+        if self.fd is not None:
+            cfg["fenetre_devant"] = {"actif": self.fd.isChecked(),
+                                     **{k: e.text().strip() for k, e in self.fd_exe.items()}}
         return cfg
 
     def valider(self):

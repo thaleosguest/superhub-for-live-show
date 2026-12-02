@@ -38,6 +38,11 @@ QCheckBox { color: #d1d5db; }
 QPlainTextEdit { background: #0b0d10; color: #9ca3af; border: 1px solid #2a313b; border-radius: 6px;
                  font-family: Consolas; font-size: 11px; }
 QFrame#bandeau { background: #78350f; border-radius: 8px; }
+QScrollArea#defile, QWidget#zone { background: transparent; }
+QScrollBar:vertical { background: #111418; width: 10px; }
+QScrollBar::handle:vertical { background: #2a313b; border-radius: 5px; min-height: 30px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; }
 QDialog { background: #111418; }
 QLineEdit, QComboBox, QSpinBox { background: #0b0d10; color: #e5e7eb; border: 1px solid #2a313b; border-radius: 5px;
                                  padding: 4px 6px; }
@@ -83,23 +88,32 @@ class Carte(QFrame):
         super().__init__()
         self.fen, self.mod = fen, mod
         self.setObjectName("carte")
-        h = QHBoxLayout(self)
-        h.setContentsMargins(14, 10, 14, 10)
+        # 1re ligne : pastille, nom / rôle / état, boutons ; dessous, sur toute la largeur : les détails du module
+        # (essai du 2026-12-03 : à côté des boutons, ils étaient coupés en bas de la carte)
+        cadre = QVBoxLayout(self)
+        cadre.setContentsMargins(14, 10, 14, 10)
+        cadre.setSpacing(4)
+        h = QHBoxLayout()
+        cadre.addLayout(h)
         self.point = QLabel()
         h.addWidget(self.point)
         texte = QVBoxLayout()
         self.nom = nom = QLabel(mod.d["nom"])
         role = QLabel(mod.d.get("role", ""))
         role.setObjectName("role")
+        role.setWordWrap(True)
         self.etat = QLabel()
         self.etat.setObjectName("etat")
+        self.etat.setWordWrap(True)
+        for w in (nom, role, self.etat):
+            texte.addWidget(w)
+        h.addLayout(texte, 1)
         self.details = QLabel()
         self.details.setObjectName("details")
         self.details.setWordWrap(True)
+        self.details.setContentsMargins(26, 0, 0, 0)       # aligné sur le texte, après la pastille
         self.details.hide()
-        for w in (nom, role, self.etat, self.details):
-            texte.addWidget(w)
-        h.addLayout(texte, 1)
+        cadre.addWidget(self.details)
         self.actif = QCheckBox("Enabled")
         self.actif.setToolTip("Disabled modules are skipped by Start all")
         self.actif.setChecked(mod.actif)
@@ -109,7 +123,7 @@ class Carte(QFrame):
         self.bouton.setFixedWidth(90)
         self.bouton.clicked.connect(self._bouton)
         h.addWidget(self.bouton)
-        self.act = QPushButton("Actions ▾")
+        self.act = QPushButton("Actions")                  # Qt ajoute lui-même la flèche du menu
         self.act.setToolTip("What this module can do now (e.g. switch the X-Touch mode)")
         self.act_menu = QMenu(self)
         self.act_menu.aboutToShow.connect(self._remplir_actions)
@@ -236,9 +250,23 @@ class Fenetre(QWidget):
             hb.addWidget(rb)
             v.addWidget(b)
 
+        # cartes dans une zone qui défile : une carte garde toujours sa hauteur (détails jamais coupés)
+        from PySide6.QtWidgets import QScrollArea
         self.cartes = [Carte(self, m) for m in self.g.modules]
+        zone = QWidget()
+        zone.setObjectName("zone")
+        zv = QVBoxLayout(zone)
+        zv.setContentsMargins(0, 0, 4, 0)
+        zv.setSpacing(10)
         for c in self.cartes:
-            v.addWidget(c)
+            zv.addWidget(c)
+        zv.addStretch(1)
+        defile = QScrollArea()
+        defile.setObjectName("defile")
+        defile.setWidgetResizable(True)
+        defile.setFrameShape(QFrame.NoFrame)
+        defile.setWidget(zone)
+        v.addWidget(defile, 1)
 
         self.auto = QCheckBox("Start enabled modules when SuperHub opens")
         self.auto.setChecked(bool(reglages.get("demarrage_auto")))
@@ -247,7 +275,7 @@ class Fenetre(QWidget):
         self.texte = QPlainTextEdit()
         self.texte.setReadOnly(True)
         self.texte.setMaximumBlockCount(300)
-        self.texte.setFixedHeight(120)
+        self.texte.setFixedHeight(90)
         v.addWidget(self.texte)
 
         self.icone_couleur = None

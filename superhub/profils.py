@@ -64,7 +64,7 @@ def appliquer(profil, reglages, gestionnaire, chemin_pxr=None):
         o["actif"] = bool(profil.get("actifs", {}).get(m.id, m.actif))
         avant = (m.d.get("cmd"), m.d.get("cwd"), m.d.get("exe"))
         neuf = [d for d in M.definitions({"modules": over}) if d["id"] == m.id][0]
-        for cle in ("cmd", "cwd", "exe", "actif", "journal", "role"):
+        for cle in ("cmd", "cwd", "exe", "actif", "journal", "role", "compagnon"):
             if cle in neuf:
                 m.d[cle] = neuf[cle]
         if (m.d.get("cmd"), m.d.get("cwd"), m.d.get("exe")) != avant:

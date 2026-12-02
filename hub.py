@@ -78,6 +78,8 @@ def main(argv=None):
     threading.Thread(target=surveiller, daemon=True, name="surveillance").start()
 
     fen = Fenetre(g, reglages, a.config, journal, demo=a.demo)
+    ecran = app.primaryScreen().availableGeometry()            # assez haut pour les 5 cartes, sans dépasser l'écran
+    fen.resize(min(860, ecran.width() - 40), min(1000, ecran.height() - 60))
     fen.show()
     if reglages.get("demarrage_auto"):
         g.demarrer_tous()

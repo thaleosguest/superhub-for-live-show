@@ -131,6 +131,25 @@ for refuse in (False, True):
     else:
         check("fermé par sa croix", p.poll() is not None and m.etat == M.ARRETE)
 
+# 9 bis. application compagnon (QLC+, LV1…) : ouverte si absente, jamais deux fois ; PING.EXE joue le rôle
+PING = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "PING.EXE")
+if os.path.exists(PING) and not winproc.pids_nom(PING):
+    d = faux("comp")
+    d["compagnon"] = {"nom": "Ping", "actif": True, "exe": PING, "args": ["-n", "4", "127.0.0.1"]}
+    mc = M.Module(d, sorties, journal.append)
+    check("compagnon ouvert", mc.ouvrir_compagnon() and attendre(lambda: bool(winproc.pids_nom(PING)), 3))
+    check("compagnon pas deux fois", not mc.ouvrir_compagnon())
+    d["compagnon"]["actif"] = False
+    check("compagnon désactivé", not mc.ouvrir_compagnon())
+    d["compagnon"].update(actif=True, exe=os.path.join(sorties, "absent.exe"))
+    check("compagnon introuvable", not mc.ouvrir_compagnon() and any("introuvable" in l for l in journal))
+    for pid in winproc.pids_nom(PING):
+        winproc.tuer_arbre(pid)
+demo = {x["id"]: x for x in M.definitions_demo(sys.executable, ICI)}
+check("démo : aucune vraie application", all(not x.get("compagnon") for x in demo.values()))
+check("compagnons par défaut", M.definitions()[3]["compagnon"]["args"][0] == "-w"
+      and M.definitions()[4]["compagnon"]["actif"] is False)
+
 # 10. SuperHub installé : modules dans <racine>\modules\…, XTouch-LV1 en relais
 inst = {d["id"]: d for d in M.defauts_installes(r"C:\SH")}
 check("installé : xtouch", inst["xtouch"]["cmd"][0] == r"C:\SH\modules\xtouch-lv1\XTouch-LV1.exe"
