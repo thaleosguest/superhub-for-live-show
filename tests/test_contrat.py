@@ -99,5 +99,53 @@ else:
           and not any("Super Bridge : arrêt forcé" in l for l in journal))
     check("sb code 0", p.returncode == 0 and mod.etat == M.ARRETE)
 
+# 4. Gain Recall sans contrat : le hub lit sa page d'état (/api/state) et la traduit (adaptateur)
+import threading  # noqa: E402
+from http.server import BaseHTTPRequestHandler, HTTPServer  # noqa: E402
+
+ETAT_GR = {"connected": True, "ip": "192.168.1.50", "info": {"name": "X32RACK-JS"}, "demo": False, "error": None,
+           "consoles": [{"n": 0, "ip": "192.168.1.50", "name": "X32RACK-JS", "connected": True, "trying": False}],
+           "lv1": {"session_channels": 13, "live": True}}
+lectures = []
+
+
+class FauxGR(BaseHTTPRequestHandler):
+    server_version, sys_version = "X32GainRecall/3.1.0", ""     # en-tête Server, comme le vrai
+
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        lectures.append(time.monotonic())
+        body = json.dumps(ETAT_GR).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+
+srv = HTTPServer(("127.0.0.1", 0), FauxGR)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+gr = [x for x in M.definitions() if x["id"] == "gainrecall"][0]
+gr["detect"]["http"] = "http://127.0.0.1:%d/api/state" % srv.server_address[1]
+mod = M.Module(gr, sorties, journal.append, rec)
+mod.rafraichir()
+rp = mod.rapport() or {}
+check("GR externe vu", mod.etat == M.EXTERNE)
+check("GR vert", rp.get("niveau") == "vert" and rp.get("texte") == "X32 connected")
+check("GR détails", rp.get("details") == [["X32RACK-JS", "connected (192.168.1.50)"],
+                                          ["LV1 patch", "13 channels (live session)"]])
+n = len(lectures)
+for _ in range(5):
+    mod.rafraichir()
+check("GR : une lecture par seconde au plus", len(lectures) == n)
+ETAT_GR["consoles"][0].update(connected=False, trying=True)
+niveau, texte, det = M.etat_gainrecall(ETAT_GR)
+check("GR X32 attendue", niveau == "orange" and texte == "Waiting for the X32" and det[0][1].startswith("trying"))
+check("GR 3.1 sans « consoles »", M.etat_gainrecall({"connected": True, "ip": "1.2.3.4", "info": {}})[:2]
+      == ("vert", "X32 connected"))
+check("GR démo orange", M.etat_gainrecall({"connected": True, "demo": True, "consoles": []})[0] == "orange")
+srv.shutdown()
+
 print("OK" if ok else "ÉCHEC : " + ", ".join(pourquoi))
 sys.exit(0 if ok else 1)

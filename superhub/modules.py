@@ -12,6 +12,7 @@ Chaque module est décrit par un dictionnaire (valeurs par défaut ci-dessous, r
 """
 import copy
 import glob
+import json
 import os
 import subprocess
 import threading
@@ -32,6 +33,8 @@ DEFAUTS = [
         "cwd": PROGRAMS + r"\X32 Gain Recall",
         "exe": PROGRAMS + r"\X32 Gain Recall\XM32_Gain_Recall_LV1.exe",
         "detect": {"http": "http://127.0.0.1:8032/api/state", "server": "X32GainRecall"},
+        # Pas de changement dans Gain Recall : le hub lit sa page d'état (déjà lue par XTouch-LV1) et la traduit
+        "adaptateur": "gainrecall",
         "arret": {"http_post": "http://127.0.0.1:8032/api/quit"},
         "journal": [r"%APPDATA%\X32 Gain Recall\x32_gain_recall.log"],
         "admin": True,
@@ -143,12 +146,53 @@ def detecte(m, timeout=0.5):
     if "mutex" in det:
         return winproc.mutex_existe(det["mutex"])
     if "http" in det:
+        t, vu = m.get("_http", (0.0, False))
+        if time.monotonic() - t < 1.0:                     # au plus une lecture par seconde (page d'état lourde)
+            return vu
+        vu, etat = False, None
         try:
             with urllib.request.urlopen(det["http"], timeout=timeout) as r:
-                return r.headers.get("Server", "").startswith(det.get("server", ""))
+                vu = r.headers.get("Server", "").startswith(det.get("server", ""))
+                if vu and m.get("adaptateur"):
+                    etat = json.loads(r.read().decode("utf-8"))
         except Exception:                                  # noqa: BLE001 — injoignable = ne tourne pas
-            return False
+            vu = False
+        m["_http"] = (time.monotonic(), vu)
+        if etat is not None:
+            m["_etat"] = (time.monotonic(), etat)
+        return vu
     return False
+
+
+def etat_gainrecall(s):
+    """Page d'état de Gain Recall (/api/state, 3.1 et 3.2) -> (niveau, texte, détails) du contrat « mode hub ».
+    Vert : toutes les consoles X32 connectées ; orange sinon (console attendue, mode démo)."""
+    consoles = s.get("consoles") or [{"name": (s.get("info") or {}).get("name"), "ip": s.get("ip"),
+                                      "connected": s.get("connected"), "trying": s.get("trying")}]
+    details, n = [], 0
+    for i, c in enumerate(consoles):
+        nom = c.get("name") or ("X32" if len(consoles) == 1 else "X32 #%d" % (i + 1))
+        if c.get("connected"):
+            n += 1
+            details.append((nom, "connected (%s)" % c.get("ip")))
+        else:
+            details.append((nom, "%s %s" % ("trying" if c.get("trying") else "not connected", c.get("ip") or "")))
+    lv1 = s.get("lv1") or {}
+    if lv1:
+        ch = lv1.get("session_channels") or 0
+        details.append(("LV1 patch", ("%d channels%s" % (ch, " (live session)" if lv1.get("live") else ""))
+                        if ch else "not read"))
+    if s.get("demo"):
+        details.append(("Mode", "demo (no console)"))
+    if s.get("error"):
+        details.append(("Error", s["error"]))
+    tous = n == len(consoles) and not s.get("demo")
+    texte = ("X32 connected" if len(consoles) == 1 else "%d/%d consoles connected" % (n, len(consoles))) if n \
+        else "Waiting for the X32"
+    return ("vert" if tous else "orange"), texte, details
+
+
+ADAPTATEURS = {"gainrecall": etat_gainrecall}
 
 
 def journal_recent(m):
@@ -177,6 +221,25 @@ class Module:
     # -- surveillance ------------------------------------------------------------------------------------------
     def rafraichir(self):
         """Recalcule l'état (appelé toutes les ~0,5 s, hors du fil de l'interface)."""
+        self._rafraichir_etat()
+        self._adapter()
+
+    def _adapter(self):
+        """Module sans contrat mais avec une page d'état (Gain Recall) : le hub la traduit en état du contrat."""
+        nom = self.d.get("adaptateur")
+        if not nom or self.recepteur is None or not self.en_marche():
+            return
+        t, etat = self.d.get("_etat", (0.0, None))
+        if etat is None or time.monotonic() - t > 3.0:
+            return
+        try:
+            niveau, texte, details = ADAPTATEURS[nom](etat)
+        except Exception as e:                             # noqa: BLE001 — page d'état d'une autre version
+            niveau, texte, details = "orange", "status not understood (%s)" % type(e).__name__, []
+        self.recepteur.poser(self.id, {"v": 1, "id": self.id, "niveau": niveau, "texte": texte,
+                                       "details": [[l, v] for l, v in details]})
+
+    def _rafraichir_etat(self):
         with self.verrou:
             vu = detecte(self.d)
             vivant = self.proc is not None and self.proc.poll() is None

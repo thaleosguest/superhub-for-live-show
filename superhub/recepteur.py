@@ -39,6 +39,11 @@ class Recepteur:
             t, msg = self.derniers.get(mid, (0, None))
         return msg if msg and time.monotonic() - t < FRAIS else None
 
+    def poser(self, mid, msg):
+        """État fabriqué par le hub lui-même (adaptateur d'un module sans contrat)."""
+        with self._v:
+            self.derniers[mid] = (time.monotonic(), msg)
+
     def oublier(self, mid):
         with self._v:
             self.derniers.pop(mid, None)
