@@ -57,7 +57,7 @@ DEFAUTS = [
         "cwd": PROGRAMS + r"\XTouch-LV1",
         "exe": PROGRAMS + r"\XTouch-LV1\XTouch-LV1.exe",
         "detect": {"mutex": "Local\\XTouchLV1_Bridge"},
-        "arret": {},
+        "arret": {"evenement": "Local\\superhub-xtouch-quit"},           # 0.9.2 et plus ; avant : arrêt forcé
         "journal": [PROGRAMS + r"\XTouch-LV1\xtouch_journal_*.txt"],
         "admin": True,
     },
