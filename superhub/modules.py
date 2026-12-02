@@ -418,6 +418,14 @@ class Gestionnaire:
     def arreter(self, mid):
         return self._lancer_fil(self.par_id[mid].arreter, "arreter-" + mid)
 
+    def redemarrer(self, mid):
+        m = self.par_id[mid]
+
+        def suite():
+            m.arreter()
+            m.demarrer()
+        return self._lancer_fil(suite, "redemarrer-" + mid)
+
     def demarrer_tous(self, delai=15.0):
         def suite():
             self.log("Démarrage des modules actifs.")

@@ -38,6 +38,17 @@ QCheckBox { color: #d1d5db; }
 QPlainTextEdit { background: #0b0d10; color: #9ca3af; border: 1px solid #2a313b; border-radius: 6px;
                  font-family: Consolas; font-size: 11px; }
 QFrame#bandeau { background: #78350f; border-radius: 8px; }
+QDialog { background: #111418; }
+QLineEdit, QComboBox, QSpinBox { background: #0b0d10; color: #e5e7eb; border: 1px solid #2a313b; border-radius: 5px;
+                                 padding: 4px 6px; }
+QComboBox QAbstractItemView { background: #1b2027; color: #e5e7eb; selection-background-color: #374151; }
+QGroupBox { color: #e5e7eb; border: 1px solid #2a313b; border-radius: 8px; margin-top: 14px; padding: 10px 8px 8px 8px;
+            font-weight: 600; }
+QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
+QTabWidget::pane { border: 1px solid #2a313b; border-radius: 6px; padding: 8px; }
+QTabBar::tab { background: #1b2027; color: #9ca3af; padding: 6px 14px; border-top-left-radius: 6px;
+               border-top-right-radius: 6px; }
+QTabBar::tab:selected { background: #2a313b; color: #e5e7eb; }
 """
 
 
@@ -98,6 +109,10 @@ class Carte(QFrame):
         self.bouton.setFixedWidth(90)
         self.bouton.clicked.connect(self._bouton)
         h.addWidget(self.bouton)
+        self.regl = QPushButton("Settings")
+        self.regl.setToolTip("Settings of this module")
+        self.regl.clicked.connect(self._reglages)
+        h.addWidget(self.regl)
         self.journal = QPushButton("Log")
         self.journal.setToolTip("Open this module's latest log file")
         self.journal.clicked.connect(self._journal)
@@ -116,6 +131,10 @@ class Carte(QFrame):
             self.fen.g.arreter(self.mod.id)
         else:
             self.fen.g.demarrer(self.mod.id)
+
+    def _reglages(self):
+        from .reglages import FenetreReglages
+        FenetreReglages(self.fen, self.mod).exec()
 
     def _journal(self):
         f = M.journal_recent(self.mod.d)

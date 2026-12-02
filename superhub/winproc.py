@@ -135,6 +135,25 @@ def tuer_arbre(pid):
     return r.returncode == 0
 
 
+def decouper_ligne(texte):
+    """Découpe une ligne d'arguments comme Windows (guillemets compris) : CommandLineToArgvW."""
+    texte = (texte or "").strip()
+    if not texte:
+        return []
+    if not WIN:
+        import shlex
+        return shlex.split(texte)
+    s32 = ctypes.WinDLL("shell32")
+    s32.CommandLineToArgvW.restype = ctypes.POINTER(wintypes.LPWSTR)
+    s32.CommandLineToArgvW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+    n = ctypes.c_int()
+    argv = s32.CommandLineToArgvW("x " + texte, ctypes.byref(n))   # 1er mot factice : règles des arguments
+    try:
+        return [argv[i] for i in range(1, n.value)]
+    finally:
+        ctypes.windll.kernel32.LocalFree(argv)
+
+
 def est_admin():
     if not WIN:
         return True
