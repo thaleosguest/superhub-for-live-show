@@ -1,0 +1,365 @@
+"""Les modules du hub et leur gestion : lancer, arrêter, surveiller (étape H1 : les programmes tels quels).
+
+Chaque module est décrit par un dictionnaire (valeurs par défaut ci-dessous, remplaçables dans superhub.json) :
+- ``cmd`` / ``cwd`` : commande de lancement ; ``%VARIABLES%`` d'environnement acceptées ;
+- ``detect`` : comment savoir qu'il tourne, même lancé hors du hub — ``{"mutex": nom}`` (verrou nommé du programme)
+  ou ``{"http": url, "server": début de l'en-tête Server}`` ;
+- ``exe`` : son exe, pour retrouver ses processus quand il a été lancé hors du hub ; ``ligne`` : sinon, un morceau
+  de sa ligne de commande (super bridge lancé par ``py``) ;
+- ``arret`` : arrêt propre avant l'arrêt forcé — ``{"http_post": url}`` ou ``{"evenement": nom}`` ; sans arrêt propre
+  connu (super bridge, XTouch-LV1 en H1), arrêt forcé de l'arbre de processus (H2 leur donnera un arrêt propre) ;
+- ``journal`` : fichiers de journal (motifs glob), le plus récent est ouvert par le bouton « Log ».
+"""
+import copy
+import glob
+import os
+import subprocess
+import threading
+import time
+import urllib.request
+
+from . import winproc
+
+PROGRAMS = r"%LOCALAPPDATA%\Programs"
+
+# Ordre = ordre de démarrage (Gain Recall avant XTouch-LV1 qui le lit, XTouch-LV1 avant le relais du super bridge).
+DEFAUTS = [
+    {
+        "id": "gainrecall",
+        "nom": "X32 Gain Recall",
+        "role": "X32 preamp gains and 48V on the LV1",
+        "cmd": [PROGRAMS + r"\X32 Gain Recall\XM32_Gain_Recall_LV1.exe"],
+        "cwd": PROGRAMS + r"\X32 Gain Recall",
+        "exe": PROGRAMS + r"\X32 Gain Recall\XM32_Gain_Recall_LV1.exe",
+        "detect": {"http": "http://127.0.0.1:8032/api/state", "server": "X32GainRecall"},
+        "arret": {"http_post": "http://127.0.0.1:8032/api/quit"},
+        "journal": [r"%APPDATA%\X32 Gain Recall\x32_gain_recall.log"],
+        "admin": True,
+    },
+    {
+        "id": "reaper",
+        "nom": "REAPER LV1",
+        "role": "REAPER for the LV1 (recording, playback, X-Touch transport)",
+        "cmd": [PROGRAMS + r"\REAPER LV1\reaper.exe"],
+        "cwd": PROGRAMS + r"\REAPER LV1",
+        "exe": PROGRAMS + r"\REAPER LV1\reaper.exe",
+        "detect": {"exe": True},
+        # Comme sa croix ; jamais forcé : un projet non enregistré ferait perdre la session (REAPER pose sa question)
+        "arret": {"fenetres": True, "delai": 30, "forcer": False},
+        "journal": [],
+        "admin": False,
+    },
+    {
+        "id": "xtouch",
+        "nom": "XTouch-LV1",
+        "role": "X-Touch + Extender as the LV1 control surface",
+        "cmd": [PROGRAMS + r"\XTouch-LV1\XTouch-LV1.exe"],
+        "cwd": PROGRAMS + r"\XTouch-LV1",
+        "exe": PROGRAMS + r"\XTouch-LV1\XTouch-LV1.exe",
+        "detect": {"mutex": "Local\\XTouchLV1_Bridge"},
+        "arret": {},
+        "journal": [PROGRAMS + r"\XTouch-LV1\xtouch_journal_*.txt"],
+        "admin": True,
+    },
+    {
+        "id": "superbridge",
+        "nom": "Super Bridge",
+        "role": "X-Touch switches LV1 / QLC+ lights (SHIFT + DISPLAY)",
+        "cmd": ["py", "-I", r"C:\superbridge\superbridge.py"],
+        "cwd": r"C:\superbridge",
+        "exe": "",
+        "ligne": "superbridge.py",
+        "detect": {"mutex": "Local\\pavjs_superbridge_coeur"},
+        "arret": {},
+        "journal": [r"C:\superbridge\journaux\*.txt"],
+        "admin": False,
+    },
+    {
+        "id": "pxr",
+        "nom": "Push → Arena",
+        "role": "Push 2 triggers clips and effects in Resolume Arena (pxr)",
+        "cmd": [PROGRAMS + r"\push-xtouch-resolume\PushXTouchResolume.exe"],
+        "cwd": PROGRAMS + r"\push-xtouch-resolume",
+        "exe": PROGRAMS + r"\push-xtouch-resolume\PushXTouchResolume.exe",
+        "detect": {"mutex": "Local\\push-xtouch-resolume"},
+        "arret": {"evenement": "Local\\push-xtouch-resolume-quit"},
+        "journal": [r"%APPDATA%\push-xtouch-resolume\logs\pxr.log"],
+        "admin": False,
+    },
+]
+
+# États (affichés par la fenêtre ; textes d'écran en anglais, choix de Joseph)
+ARRETE, DEMARRAGE, MARCHE, EXTERNE, ARRET, PLANTE, ERREUR = (
+    "stopped", "starting", "running", "external", "stopping", "crashed", "error")
+TEXTES = {ARRETE: "Stopped", DEMARRAGE: "Starting…", MARCHE: "Running", EXTERNE: "Running (started outside SuperHub)",
+          ARRET: "Stopping…", PLANTE: "Stopped unexpectedly", ERREUR: "Could not start"}
+
+DELAI_DEMARRAGE = 20.0     # s : au-delà, un module lancé mais pas encore détecté est compté « en marche » s'il vit
+DELAI_ARRET_PROPRE = 6.0   # s : attente après l'arrêt propre avant l'arrêt forcé
+
+
+def _x(v):
+    if isinstance(v, str):
+        return os.path.expandvars(v)
+    if isinstance(v, list):
+        return [_x(e) for e in v]
+    if isinstance(v, dict):
+        return {k: _x(e) for k, e in v.items()}
+    return v
+
+
+def definitions(reglages=None):
+    """Les modules : défauts + remplacements de superhub.json (« modules » : {id: {champ: valeur}})."""
+    over = (reglages or {}).get("modules", {})
+    out = []
+    for d in DEFAUTS:
+        m = copy.deepcopy(d)
+        m.update(over.get(d["id"], {}))
+        m.setdefault("actif", True)
+        out.append(_x(m))
+    return out
+
+
+def definitions_demo(python, racine):
+    """Mode --demo : les 4 modules remplacés par des faux (superhub.factice), pour essayer la fenêtre sans matériel.
+    pxr et Gain Recall ont un arrêt propre (événement), les deux autres sont arrêtés de force, comme les vrais."""
+    out = []
+    for d in definitions():
+        verrou = "Local\\SuperHubDemo_" + d["id"]
+        m = dict(d, exe="", ligne="", journal=[], admin=False, cwd=racine, detect={"mutex": verrou}, arret={})
+        m["cmd"] = [python, "-m", "superhub.factice", verrou]
+        if d["id"] in ("pxr", "gainrecall"):
+            m["cmd"].append(verrou + "_quit")
+            m["arret"] = {"evenement": verrou + "_quit"}
+        out.append(m)
+    return out
+
+
+def detecte(m, timeout=0.5):
+    """Le module tourne-t-il (lancé par le hub ou non) ?"""
+    det = m.get("detect") or {}
+    if det.get("exe"):
+        return bool(winproc.pids_de(m.get("exe")))
+    if "mutex" in det:
+        return winproc.mutex_existe(det["mutex"])
+    if "http" in det:
+        try:
+            with urllib.request.urlopen(det["http"], timeout=timeout) as r:
+                return r.headers.get("Server", "").startswith(det.get("server", ""))
+        except Exception:                                  # noqa: BLE001 — injoignable = ne tourne pas
+            return False
+    return False
+
+
+def journal_recent(m):
+    fichiers = [f for motif in m.get("journal", []) for f in glob.glob(motif)]
+    return max(fichiers, key=os.path.getmtime) if fichiers else None
+
+
+class Module:
+    def __init__(self, d, dossier_sorties, log):
+        self.d = d
+        self.id = d["id"]
+        self.proc = None            # processus lancé par le hub
+        self.etat = ARRETE
+        self.detail = ""
+        self.t_lance = 0.0
+        self.arret_demande = False
+        self.dossier_sorties = dossier_sorties
+        self.log = log
+        self.verrou = threading.Lock()
+
+    @property
+    def actif(self):
+        return self.d.get("actif", True)
+
+    # -- surveillance ------------------------------------------------------------------------------------------
+    def rafraichir(self):
+        """Recalcule l'état (appelé toutes les ~0,5 s, hors du fil de l'interface)."""
+        with self.verrou:
+            vu = detecte(self.d)
+            vivant = self.proc is not None and self.proc.poll() is None
+            if self.etat == ARRET:
+                return
+            if self.proc is not None and not vivant:
+                code = self.proc.returncode
+                self.proc = None
+                if self.arret_demande:
+                    self.etat, self.detail = ARRETE, ""
+                elif vu:                                   # le lanceur a passé la main (exe onefile…) : il tourne
+                    self.etat, self.detail = MARCHE, ""
+                else:
+                    self.etat, self.detail = PLANTE, "exit code %s" % code
+                    self.log("%s : arrêté tout seul (code %s)." % (self.d["nom"], code))
+                return
+            if vivant:
+                if vu or time.monotonic() - self.t_lance > DELAI_DEMARRAGE:
+                    self.etat = MARCHE
+                else:
+                    self.etat = DEMARRAGE
+                return
+            if vu:
+                if self.etat not in (MARCHE,):
+                    self.etat = EXTERNE
+                return
+            if self.etat in (MARCHE, EXTERNE, DEMARRAGE):
+                self.etat, self.detail = ARRETE, ""
+
+    def en_marche(self):
+        return self.etat in (DEMARRAGE, MARCHE, EXTERNE)
+
+    # -- démarrage / arrêt ---------------------------------------------------------------------------------------
+    def demarrer(self):
+        with self.verrou:
+            if self.en_marche() or self.etat == ARRET or detecte(self.d):
+                return False
+            sortie = os.path.join(self.dossier_sorties, "%s_sortie.txt" % self.id)
+            try:
+                os.makedirs(self.dossier_sorties, exist_ok=True)
+                f = open(sortie, "w", encoding="utf-8", errors="replace")
+                self.proc = subprocess.Popen(self.d["cmd"], cwd=self.d.get("cwd") or None, stdout=f,
+                                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                             creationflags=winproc.CREATE_NO_WINDOW if winproc.WIN else 0)
+                f.close()
+            except OSError as e:
+                self.proc = None
+                self.etat = ERREUR
+                self.detail = ("needs administrator rights" if getattr(e, "winerror", None) == 740
+                               else (e.strerror or str(e)))
+                self.log("%s : lancement impossible (%s) : %s" % (self.d["nom"], e, self.d["cmd"]))
+                return False
+            self.t_lance = time.monotonic()
+            self.arret_demande = False
+            self.etat, self.detail = DEMARRAGE, ""
+            self.log("%s : lancé (pid %d) : %s" % (self.d["nom"], self.proc.pid, subprocess.list2cmdline(self.d["cmd"])))
+            return True
+
+    def attendre_demarrage(self, delai):
+        fin = time.monotonic() + delai
+        while time.monotonic() < fin:
+            self.rafraichir()
+            if self.etat in (MARCHE, EXTERNE, PLANTE, ERREUR, ARRETE):
+                return self.etat
+            time.sleep(0.2)
+        return self.etat
+
+    def _tourne(self):
+        return detecte(self.d) or (self.proc is not None and self.proc.poll() is None)
+
+    def arreter(self):
+        """Arrêt propre si le module en a un, puis arrêt forcé de ce qui reste. Bloquant (quelques secondes)."""
+        with self.verrou:
+            if not (self._tourne() or self.d.get("exe") and winproc.pids_de(self.d["exe"])):
+                self.etat = ARRETE
+                return
+            self.etat, self.arret_demande = ARRET, True
+        nom, arret = self.d["nom"], self.d.get("arret") or {}
+        propre = False
+        if "http_post" in arret:
+            try:
+                req = urllib.request.Request(arret["http_post"], data=b"{}", method="POST",
+                                             headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=2):
+                    propre = True
+            except Exception as e:                         # noqa: BLE001
+                self.log("%s : arrêt propre refusé (%s)." % (nom, e))
+        elif "evenement" in arret:
+            propre = winproc.signaler(arret["evenement"])
+        elif arret.get("fenetres"):
+            pids = set(winproc.pids_de(self.d.get("exe")))
+            if self.proc is not None and self.proc.poll() is None:
+                pids.add(self.proc.pid)
+            propre = winproc.fermer_fenetres(pids) > 0
+        if propre:
+            self.log("%s : arrêt propre demandé." % nom)
+            fin = time.monotonic() + arret.get("delai", DELAI_ARRET_PROPRE)
+            while time.monotonic() < fin and self._tourne():
+                time.sleep(0.2)
+        if not arret.get("forcer", True) and self._tourne():
+            with self.verrou:
+                self.etat = MARCHE if self.proc is not None else EXTERNE
+                self.detail = "did not close — check for a question in its window"
+                # arret_demande reste vrai : s'il se ferme ensuite (question répondue), c'est un arrêt, pas un plantage
+            self.log("%s : toujours ouvert (pas d'arrêt forcé : question en attente dans sa fenêtre ?)." % nom)
+            return
+        if self._tourne() or (self.d.get("exe") and winproc.pids_de(self.d["exe"])):
+            pids = set(winproc.pids_de(self.d.get("exe")))
+            if not pids and self.proc is None and self.d.get("ligne"):
+                pids = set(winproc.pids_ligne(self.d["ligne"]))
+            if self.proc is not None and self.proc.poll() is None:
+                pids.add(self.proc.pid)
+            for pid in pids:
+                winproc.tuer_arbre(pid)
+            self.log("%s : arrêt forcé (pid %s)." % (nom, ", ".join(map(str, sorted(pids))) or "aucun"))
+            fin = time.monotonic() + 3
+            while time.monotonic() < fin and self._tourne():
+                time.sleep(0.2)
+        with self.verrou:
+            if self.proc is not None:
+                try:
+                    self.proc.wait(1)
+                except subprocess.TimeoutExpired:
+                    pass
+                self.proc = None
+            reste = detecte(self.d)
+            if reste:
+                self.etat, self.detail, self.arret_demande = EXTERNE, "could not be stopped", False
+            else:
+                self.etat, self.detail = ARRETE, ""
+            self.log("%s : %s." % (nom, "toujours en marche après l'arrêt" if reste else "arrêté"))
+
+
+class Gestionnaire:
+    """Les modules, dans l'ordre de démarrage ; les actions longues tournent dans des fils à part."""
+
+    def __init__(self, defs, dossier_sorties, log):
+        self.modules = [Module(d, dossier_sorties, log) for d in defs]
+        self.par_id = {m.id: m for m in self.modules}
+        self.log = log
+        self._fil = None
+
+    def rafraichir(self):
+        for m in self.modules:
+            m.rafraichir()
+
+    def occupe(self):
+        return self._fil is not None and self._fil.is_alive()
+
+    def _lancer_fil(self, cible, nom):
+        if self.occupe():
+            return False
+        self._fil = threading.Thread(target=cible, daemon=True, name=nom)
+        self._fil.start()
+        return True
+
+    def demarrer(self, mid):
+        return self._lancer_fil(lambda: self.par_id[mid].demarrer(), "demarrer-" + mid)
+
+    def arreter(self, mid):
+        return self._lancer_fil(self.par_id[mid].arreter, "arreter-" + mid)
+
+    def demarrer_tous(self, delai=15.0):
+        def suite():
+            self.log("Démarrage des modules actifs.")
+            for m in self.modules:
+                if m.actif and m.demarrer():
+                    m.attendre_demarrage(delai)
+        return self._lancer_fil(suite, "demarrer-tous")
+
+    def arreter_tous(self, seulement_actifs=False):
+        def suite():
+            self.log("Arrêt des modules.")
+            for m in reversed(self.modules):
+                if not seulement_actifs or m.actif:
+                    m.arreter()
+        return self._lancer_fil(suite, "arreter-tous")
+
+    def etat_global(self):
+        """'vert' : tous les modules actifs tournent ; 'orange' : certains ; 'rouge' : un plantage ; 'gris' : aucun."""
+        actifs = [m for m in self.modules if m.actif]
+        if any(m.etat in (PLANTE, ERREUR) for m in actifs):
+            return "rouge"
+        n = sum(m.en_marche() for m in actifs)
+        if actifs and n == len(actifs):
+            return "vert"
+        return "orange" if n else "gris"

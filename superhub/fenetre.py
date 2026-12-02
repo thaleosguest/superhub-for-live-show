@@ -1,0 +1,352 @@
+"""Fenêtre et icône près de l'horloge (PySide6). Textes d'écran en anglais (choix de Joseph), code en français.
+
+Fermer la fenêtre la cache seulement : le hub reste près de l'horloge. « Quit SuperHub » demande s'il faut arrêter
+les modules (en spectacle, quitter le hub ne doit rien couper par accident).
+"""
+import os
+import threading
+import time
+
+from PySide6.QtCore import Qt, QTimer, QRectF
+from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap
+from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox,
+                               QPlainTextEdit, QPushButton, QSystemTrayIcon, QVBoxLayout, QWidget)
+
+from . import APP_NAME, VERSION, config, modules as M, winproc
+
+COULEURS = {M.ARRETE: "#6b7280", M.DEMARRAGE: "#f59e0b", M.MARCHE: "#22c55e", M.EXTERNE: "#38bdf8",
+            M.ARRET: "#f59e0b", M.PLANTE: "#ef4444", M.ERREUR: "#ef4444"}
+GLOBAL = {"vert": "#22c55e", "orange": "#f59e0b", "rouge": "#ef4444", "gris": "#6b7280"}
+
+STYLE = """
+QWidget#racine { background: #111418; }
+QLabel { color: #e5e7eb; }
+QLabel#titre { font-size: 22px; font-weight: 700; }
+QLabel#sous { color: #9ca3af; font-size: 12px; }
+QLabel#role, QLabel#etat { color: #9ca3af; font-size: 12px; }
+QFrame#carte { background: #1b2027; border: 1px solid #2a313b; border-radius: 10px; }
+QFrame#carte[inactif="true"] { background: #15191e; }
+QPushButton { background: #2a313b; color: #e5e7eb; border: none; border-radius: 6px; padding: 6px 14px; }
+QPushButton:hover { background: #374151; }
+QPushButton:disabled { color: #6b7280; }
+QPushButton#demarrer { background: #166534; }
+QPushButton#demarrer:hover { background: #15803d; }
+QPushButton#arreter { background: #7f1d1d; }
+QPushButton#arreter:hover { background: #991b1b; }
+QCheckBox { color: #d1d5db; }
+QPlainTextEdit { background: #0b0d10; color: #9ca3af; border: 1px solid #2a313b; border-radius: 6px;
+                 font-family: Consolas; font-size: 11px; }
+QFrame#bandeau { background: #78350f; border-radius: 8px; }
+"""
+
+
+def icone(couleur, taille=64):
+    """Icône dessinée : carré arrondi sombre, pastille de l'état global."""
+    pm = QPixmap(taille, taille)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(QColor("#1b2027"))
+    p.setPen(QColor("#38bdf8"))
+    p.drawRoundedRect(QRectF(2, 2, taille - 4, taille - 4), 12, 12)
+    p.setPen(QColor("#e5e7eb"))
+    f = QFont("Segoe UI", int(taille * 0.30), QFont.Bold)
+    p.setFont(f)
+    p.drawText(QRectF(0, 0, taille, taille * 0.78), Qt.AlignCenter, "SH")
+    p.setBrush(QColor(couleur))
+    p.setPen(Qt.NoPen)
+    r = taille * 0.30
+    p.drawEllipse(QRectF(taille - r - 4, taille - r - 4, r, r))
+    p.end()
+    return QIcon(pm)
+
+
+def pastille(couleur, taille=14):
+    return ("background:%s; border-radius:%dpx; min-width:%dpx; max-width:%dpx; min-height:%dpx; max-height:%dpx;"
+            % (couleur, taille // 2, taille, taille, taille, taille))
+
+
+class Carte(QFrame):
+    def __init__(self, fen, mod):
+        super().__init__()
+        self.fen, self.mod = fen, mod
+        self.setObjectName("carte")
+        h = QHBoxLayout(self)
+        h.setContentsMargins(14, 10, 14, 10)
+        self.point = QLabel()
+        h.addWidget(self.point)
+        texte = QVBoxLayout()
+        self.nom = nom = QLabel(mod.d["nom"])
+        role = QLabel(mod.d.get("role", ""))
+        role.setObjectName("role")
+        self.etat = QLabel()
+        self.etat.setObjectName("etat")
+        for w in (nom, role, self.etat):
+            texte.addWidget(w)
+        h.addLayout(texte, 1)
+        self.actif = QCheckBox("Enabled")
+        self.actif.setToolTip("Disabled modules are skipped by Start all")
+        self.actif.setChecked(mod.actif)
+        self.actif.toggled.connect(self._actif)
+        h.addWidget(self.actif)
+        self.bouton = QPushButton()
+        self.bouton.setFixedWidth(90)
+        self.bouton.clicked.connect(self._bouton)
+        h.addWidget(self.bouton)
+        self.journal = QPushButton("Log")
+        self.journal.setToolTip("Open this module's latest log file")
+        self.journal.clicked.connect(self._journal)
+        self.journal.setEnabled(bool(mod.d.get("journal")))
+        h.addWidget(self.journal)
+        self.maj()
+
+    def _actif(self, on):
+        self.mod.d["actif"] = on
+        config.mettre_actif(self.fen.reglages, self.mod.id, on)
+        self.fen.enregistrer()
+        self.maj()
+
+    def _bouton(self):
+        if self.mod.en_marche():
+            self.fen.g.arreter(self.mod.id)
+        else:
+            self.fen.g.demarrer(self.mod.id)
+
+    def _journal(self):
+        f = M.journal_recent(self.mod.d)
+        if f:
+            os.startfile(f)
+        else:
+            self.fen.notifier("No log file yet for %s." % self.mod.d["nom"])
+
+    def maj(self):
+        m = self.mod
+        self.point.setStyleSheet(pastille(COULEURS.get(m.etat, "#6b7280")))
+        t = M.TEXTES.get(m.etat, m.etat)
+        self.etat.setText(t + (" — " + m.detail if m.detail else ""))
+        marche = m.en_marche() or m.etat == M.ARRET
+        self.bouton.setText("Stop" if marche else "Start")
+        self.bouton.setObjectName("arreter" if marche else "demarrer")
+        self.bouton.setEnabled(m.etat not in (M.ARRET, M.DEMARRAGE) and not self.fen.g.occupe())
+        self.bouton.style().unpolish(self.bouton)
+        self.bouton.style().polish(self.bouton)
+        self.nom.setStyleSheet("font-size: 15px; font-weight: 600; color: %s;" % ("#e5e7eb" if m.actif else "#6b7280"))
+        self.setProperty("inactif", "false" if m.actif else "true")
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+
+class Fenetre(QWidget):
+    def __init__(self, gestionnaire, reglages, chemin_reglages, journal, demo=False):
+        super().__init__()
+        self.g, self.reglages, self.chemin_reglages, self.journal = gestionnaire, reglages, chemin_reglages, journal
+        self.demo = demo
+        self.quitter_vraiment = False
+        self.setObjectName("racine")
+        self.setWindowTitle("%s %s%s" % (APP_NAME, VERSION, " — DEMO" if demo else ""))
+        self.setStyleSheet(STYLE)
+        self.setMinimumWidth(720)
+        v = QVBoxLayout(self)
+        v.setContentsMargins(18, 16, 18, 16)
+        v.setSpacing(10)
+
+        haut = QHBoxLayout()
+        titres = QVBoxLayout()
+        t = QLabel("SuperHub")
+        t.setObjectName("titre")
+        s = QLabel("for Live Show · v%s%s" % (VERSION, " · DEMO (fake modules)" if demo else ""))
+        s.setObjectName("sous")
+        titres.addWidget(t)
+        titres.addWidget(s)
+        haut.addLayout(titres, 1)
+        self.tous_on = QPushButton("Start all")
+        self.tous_on.setObjectName("demarrer")
+        self.tous_on.clicked.connect(lambda: self.g.demarrer_tous())
+        self.tous_off = QPushButton("Stop all")
+        self.tous_off.setObjectName("arreter")
+        self.tous_off.clicked.connect(lambda: self.g.arreter_tous())
+        haut.addWidget(self.tous_on)
+        haut.addWidget(self.tous_off)
+        v.addLayout(haut)
+
+        if not (demo or winproc.est_admin()):
+            b = QFrame()
+            b.setObjectName("bandeau")
+            hb = QHBoxLayout(b)
+            hb.addWidget(QLabel("Not running as administrator: XTouch-LV1 and X32 Gain Recall can't be started."), 1)
+            rb = QPushButton("Restart as administrator")
+            rb.clicked.connect(self._relancer_admin)
+            hb.addWidget(rb)
+            v.addWidget(b)
+
+        self.cartes = [Carte(self, m) for m in self.g.modules]
+        for c in self.cartes:
+            v.addWidget(c)
+
+        self.auto = QCheckBox("Start enabled modules when SuperHub opens")
+        self.auto.setChecked(bool(reglages.get("demarrage_auto")))
+        self.auto.toggled.connect(self._auto)
+        v.addWidget(self.auto)
+        self.texte = QPlainTextEdit()
+        self.texte.setReadOnly(True)
+        self.texte.setMaximumBlockCount(300)
+        self.texte.setFixedHeight(120)
+        v.addWidget(self.texte)
+
+        self.icone_couleur = None
+        self.tray = QSystemTrayIcon(self)
+        self.tray.activated.connect(self._clic_icone)
+        self.menu = QMenu()
+        self.menu.aboutToShow.connect(self._remplir_menu)
+        self.tray.setContextMenu(self.menu)
+        self._maj_icone()
+        self.tray.show()
+        self.setWindowIcon(icone(GLOBAL["gris"]))
+
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.maj)
+        self.timer.start(300)
+        self.vu = 0
+        self.prevenu = False
+
+    # -- réglages ------------------------------------------------------------------------------------------------
+    def enregistrer(self):
+        if not self.demo:
+            config.enregistrer(self.reglages, self.chemin_reglages)
+
+    def _auto(self, on):
+        self.reglages["demarrage_auto"] = bool(on)
+        self.enregistrer()
+
+    def _relancer_admin(self):
+        import sys
+        if winproc.relancer_en_admin([os.path.abspath(sys.argv[0])] + sys.argv[1:] + ["--apres-relance"]):
+            self.quitter_vraiment = True
+            QApplication.quit()
+
+    # -- affichage ------------------------------------------------------------------------------------------------
+    def maj(self):
+        for c in self.cartes:
+            c.maj()
+        occ = self.g.occupe()
+        self.tous_on.setEnabled(not occ)
+        self.tous_off.setEnabled(not occ)
+        lignes = self.journal.lignes
+        if len(lignes) > self.vu:
+            for l in lignes[self.vu:]:
+                self.texte.appendPlainText(l)
+            self.vu = len(lignes)
+        self._maj_icone()
+
+    def _maj_icone(self):
+        c = GLOBAL[self.g.etat_global()]
+        if c != self.icone_couleur:
+            self.icone_couleur = c
+            self.tray.setIcon(icone(c))
+        bulles = ["%s: %s" % (m.d["nom"], M.TEXTES.get(m.etat, m.etat)) for m in self.g.modules if m.actif]
+        self.tray.setToolTip(("SuperHub\n" + "\n".join(bulles))[:127])
+
+    def notifier(self, texte):
+        self.tray.showMessage("SuperHub", texte, QSystemTrayIcon.Information, 4000)
+
+    # -- icône ----------------------------------------------------------------------------------------------------
+    def _clic_icone(self, raison):
+        if raison in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick):
+            self.montrer()
+
+    def montrer(self):
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _remplir_menu(self):
+        self.menu.clear()
+        self.menu.addAction("Open SuperHub", self.montrer)
+        self.menu.addSeparator()
+        for m in self.g.modules:
+            a = QAction("%s — %s" % (m.d["nom"], M.TEXTES.get(m.etat, m.etat)), self.menu)
+            a.setCheckable(True)
+            a.setChecked(m.en_marche())
+            a.setEnabled(not self.g.occupe() and m.etat not in (M.ARRET, M.DEMARRAGE))
+            a.triggered.connect(lambda on, mid=m.id: self.g.demarrer(mid) if on else self.g.arreter(mid))
+            self.menu.addAction(a)
+        self.menu.addSeparator()
+        self.menu.addAction("Start all", lambda: self.g.demarrer_tous()).setEnabled(not self.g.occupe())
+        self.menu.addAction("Stop all", lambda: self.g.arreter_tous()).setEnabled(not self.g.occupe())
+        self.menu.addSeparator()
+        self.menu.addAction("Quit SuperHub", self.quitter)
+
+    # -- fermeture ------------------------------------------------------------------------------------------------
+    def closeEvent(self, ev):
+        if self.quitter_vraiment:
+            ev.accept()
+            return
+        ev.ignore()
+        self.hide()
+        if not self.prevenu:
+            self.prevenu = True
+            self.notifier("SuperHub keeps running here. Right-click the icon to quit.")
+
+    def quitter(self):
+        en_marche = [m for m in self.g.modules if m.en_marche()]
+        if en_marche:
+            self.montrer()
+            q = QMessageBox(self)
+            q.setWindowTitle("Quit SuperHub")
+            q.setText("%d module(s) still running:\n%s" % (len(en_marche), "\n".join(m.d["nom"] for m in en_marche)))
+            tout = q.addButton("Stop them and quit", QMessageBox.DestructiveRole)
+            laisser = q.addButton("Quit, leave them running", QMessageBox.AcceptRole)
+            q.addButton("Cancel", QMessageBox.RejectRole)
+            q.exec()
+            if q.clickedButton() is tout:
+                self.journal.ecrire("Quitter : arrêt des modules d'abord.")
+                self.setEnabled(False)
+                self._attendre_puis_quitter(threading.Thread(target=self._tout_arreter, daemon=True))
+                return
+            if q.clickedButton() is not laisser:
+                return
+            self.journal.ecrire("Quitter : modules laissés en marche.")
+        self._fin()
+
+    def _tout_arreter(self):
+        for m in reversed(self.g.modules):
+            m.arreter()
+
+    def _attendre_puis_quitter(self, fil):
+        fil.start()
+
+        def verifier():
+            if fil.is_alive():
+                QTimer.singleShot(200, verifier)
+            else:
+                self._fin()
+        verifier()
+
+    def _fin(self):
+        if getattr(self, "_fini", False):
+            return
+        self._fini = True
+        self.quitter_vraiment = True
+        self.tray.hide()
+        self.journal.ecrire("SuperHub fermé.")
+        QApplication.quit()
+
+
+class Journal:
+    """Journal du hub : fichier %APPDATA%\\SuperHub\\journaux\\superhub_<date>.txt + lignes pour la fenêtre."""
+
+    def __init__(self, dossier):
+        os.makedirs(dossier, exist_ok=True)
+        self.chemin = os.path.join(dossier, time.strftime("superhub_%Y%m%d_%H%M%S.txt"))
+        self.lignes = []
+        self._v = threading.Lock()
+
+    def ecrire(self, texte):
+        l = time.strftime("%H:%M:%S ") + texte
+        with self._v:
+            self.lignes.append(l)
+            try:
+                with open(self.chemin, "a", encoding="utf-8") as f:
+                    f.write(l + "\n")
+            except OSError:
+                pass

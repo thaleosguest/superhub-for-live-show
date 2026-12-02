@@ -1,0 +1,135 @@
+"""Test du gestionnaire de modules avec des faux modules (superhub.factice) : aucun vrai programme n'est touché.
+
+    py tests/test_modules.py
+"""
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+ICI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ICI)
+from superhub import modules as M, winproc  # noqa: E402
+
+ok, pourquoi = True, []
+journal = []
+
+
+def check(nom, cond):
+    global ok
+    if not cond:
+        pourquoi.append(nom)
+    ok = ok and cond
+
+
+def faux(mid, propre=False, plante=0):
+    v = "Local\\SuperHubTest_%s_%d" % (mid, os.getpid())
+    cmd = [sys.executable, "-m", "superhub.factice", v]
+    d = {"id": mid, "nom": mid, "cwd": ICI, "exe": "", "detect": {"mutex": v}, "arret": {}, "journal": [],
+         "actif": True}
+    if propre:
+        cmd.append(v + "_quit")
+        d["arret"] = {"evenement": v + "_quit"}
+    if plante:
+        cmd += ["--plante-apres", str(plante)]
+    d["cmd"] = cmd
+    return d
+
+
+def attendre(cond, delai=8.0):
+    fin = time.monotonic() + delai
+    while time.monotonic() < fin:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return False
+
+
+sorties = tempfile.mkdtemp(prefix="superhub_test_")
+g = M.Gestionnaire([faux("a", propre=True), faux("b"), faux("c", plante=1.5)], sorties, journal.append)
+a, b, c = g.modules
+
+# 1. démarrage d'un module : en marche une fois son verrou vu
+check("a démarre", a.demarrer())
+check("a en marche", a.attendre_demarrage(8) == M.MARCHE)
+check("a pas deux fois", not a.demarrer())
+check("sortie écrite", os.path.exists(os.path.join(sorties, "a_sortie.txt")))
+
+# 2. arrêt propre par événement : le processus sort de lui-même (code 0)
+p = a.proc
+a.arreter()
+check("a arrêté", a.etat == M.ARRETE and not M.detecte(a.d))
+check("a arrêt propre (code 0)", p.returncode == 0)
+check("journal arrêt propre", any("arrêt propre demandé" in l for l in journal))
+
+# 3. sans arrêt propre : arrêt forcé
+b.demarrer()
+b.attendre_demarrage(8)
+b.arreter()
+check("b arrêté de force", b.etat == M.ARRETE and any("b : arrêt forcé" in l for l in journal))
+
+# 4. plantage : état « crashed » avec le code de sortie
+c.demarrer()
+check("c plante", attendre(lambda: (c.rafraichir(), c.etat)[1] == M.PLANTE))
+check("c code 3", "3" in c.detail)
+check("global rouge", g.etat_global() == "rouge")
+
+# 5. module lancé hors du hub : vu comme « external », arrêtable (par son événement)
+ext = subprocess.Popen(a.d["cmd"], cwd=ICI, creationflags=winproc.CREATE_NO_WINDOW)
+check("externe vu", attendre(lambda: (a.rafraichir(), a.etat)[1] == M.EXTERNE))
+check("externe : démarrer refusé", not a.demarrer())
+a.arreter()
+check("externe arrêté", a.etat == M.ARRETE and ext.wait(5) == 0)
+
+# 6. tout démarrer (modules actifs seulement, dans l'ordre), puis tout arrêter
+c.d["actif"] = False
+c.etat = M.ARRETE
+journal.clear()
+g.demarrer_tous(delai=8)
+check("tout démarrer", attendre(lambda: not g.occupe(), 20) and a.etat == M.MARCHE and b.etat == M.MARCHE)
+check("c inactif pas lancé", c.proc is None)
+check("ordre", [l.split(" :")[0] for l in journal if "lancé" in l] == ["a", "b"])
+check("global vert", g.etat_global() == "vert")
+g.arreter_tous()
+check("tout arrêter", attendre(lambda: not g.occupe(), 20) and a.etat == M.ARRETE and b.etat == M.ARRETE)
+check("global gris", g.etat_global() == "gris")
+
+# 7. lancement impossible : état « error » avec la raison
+d = faux("d")
+d["cmd"] = [os.path.join(sorties, "absent.exe")]
+m = M.Module(d, sorties, journal.append)
+check("exe absent", not m.demarrer() and m.etat == M.ERREUR and m.detail)
+
+# 8. définitions : variables d'environnement développées, remplacements de superhub.json
+defs = M.definitions({"modules": {"xtouch": {"actif": False, "cmd": ["x.exe", "--attendre"]}}})
+x = next(d for d in defs if d["id"] == "xtouch")
+check("remplacement", x["cmd"] == ["x.exe", "--attendre"] and x["actif"] is False)
+check("%LOCALAPPDATA% développé", "%" not in defs[0]["cmd"][0] and defs[0]["cmd"][0].endswith("XM32_Gain_Recall_LV1.exe"))
+check("ordre de démarrage", [d["id"] for d in defs] == ["gainrecall", "reaper", "xtouch", "superbridge", "pxr"])
+
+# 9. fermeture « comme la croix » (REAPER LV1) : WM_CLOSE à la fenêtre ; sans « forcer », jamais d'arrêt forcé
+FENETRE = ("import tkinter as tk, sys\n"
+           "r = tk.Tk(); r.title('faux REAPER')\n"
+           "if len(sys.argv) > 1: r.protocol('WM_DELETE_WINDOW', lambda: None)   # question de sauvegarde en attente\n"
+           "r.mainloop()\n")
+script = os.path.join(sorties, "fenetre.py")
+with open(script, "w", encoding="utf-8") as f:
+    f.write(FENETRE)
+for refuse in (False, True):
+    p = subprocess.Popen([sys.executable, script] + (["refuse"] if refuse else []))
+    time.sleep(1.5)
+    d = {"id": "r", "nom": "r", "cmd": [], "exe": "", "detect": {}, "journal": [],
+         "arret": {"fenetres": True, "delai": 3, "forcer": False}}
+    m = M.Module(d, sorties, journal.append)
+    m.proc, m.etat = p, M.MARCHE
+    m._tourne = lambda p=p: p.poll() is None
+    m.arreter()
+    if refuse:
+        check("refus : pas tué", p.poll() is None and m.etat == M.MARCHE and "did not close" in m.detail)
+        p.kill()
+    else:
+        check("fermé par sa croix", p.poll() is not None and m.etat == M.ARRETE)
+
+print("OK" if ok else "ÉCHEC : " + ", ".join(pourquoi))
+sys.exit(0 if ok else 1)
