@@ -7,13 +7,13 @@ Un seul programme pour lancer, arrêter, surveiller et régler les logiciels d'u
 |---|---|
 | **X32 Gain Recall** 3.2.1 | gains et 48 V des préamplis X32 sur la LV1 (float, scènes, tablette) |
 | **REAPER LV1** | enregistrement / lecture (celui installé par Total Control for LV1) |
-| **XTouch-LV1** 0.9.2 | X-Touch + Extender comme surface de la LV1 |
-| **Super Bridge** 0.3.5 | la X-Touch bascule LV1 ↔ lumières QLC+ (SHIFT + DISPLAY) |
+| **XTouch-LV1** 0.9.3 | X-Touch + Extender comme surface de la LV1 |
+| **Super Bridge** 0.3.9 | la X-Touch bascule LV1 ↔ lumières QLC+ (SHIFT + DISPLAY), resync (SHIFT + SMPTE/BEATS) |
 | **Push → Arena** (pxr) 0.2.3 | Push 2 : clips et effets de Resolume Arena |
 
 ## Installation
 
-`SuperHub_Setup_0.1.2.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
+`SuperHub_Setup_0.1.4.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
 raccourci « SuperHub for Live Show ». Il peut copier les réglages de XTouch-LV1 (calibration des faders…) et du
 super bridge déjà présents ; rien n'est écrasé. Désinstallation : Paramètres Windows › Applications.
 
@@ -31,5 +31,5 @@ SuperHub demande les droits administrateur à chaque lancement (XTouch-LV1 et Ga
 
 `py hub.py` (sources, PySide6), `py hub.py --demo` (faux modules). Tests : `py tests/test_modules.py`,
 `py tests/test_contrat.py`, `py tests/test_reglages.py`. Compilation : `py build.py` (voir son en-tête).
-Plan, décisions, contrat « mode hub » : `PLAN.md`. Contrat côté module : `superhub_client.py` (copié dans chaque
+Contrat « mode hub » côté module : `superhub_client.py` (copié dans chaque
 module).

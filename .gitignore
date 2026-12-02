@@ -4,3 +4,6 @@ build/
 dist/
 journaux/
 *.log
+
+# Notes de travail (gardées hors du dépôt public, copie sur le serveur)
+PLAN.md
