@@ -21,7 +21,7 @@ import sys
 import threading
 
 APP = "SuperHub for Live Show"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
