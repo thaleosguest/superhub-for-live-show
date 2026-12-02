@@ -4,6 +4,7 @@
 """
 import argparse
 import ctypes
+import os
 import sys
 import time
 
@@ -21,6 +22,13 @@ def main(argv=None):
     ev = k32.CreateEventW(None, True, False, a.evenement) if a.evenement else None
     print("factice %s en marche" % a.verrou, flush=True)
     debut = time.monotonic()
+    try:
+        import superhub_client                             # dossier du dépôt (cwd) : état envoyé comme un vrai module
+        superhub_client.Rapporteur(os.environ.get("SUPERHUB_ID", "factice")).demarrer(
+            lambda: ("vert", "Fake module OK", [("pid", os.getpid()),
+                                                ("up", "%.0f s" % (time.monotonic() - debut))]))
+    except ImportError:
+        pass
     while True:
         if ev and k32.WaitForSingleObject(ev, 100) == 0:
             print("arrêt propre", flush=True)

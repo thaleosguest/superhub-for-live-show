@@ -24,6 +24,7 @@ QLabel { color: #e5e7eb; }
 QLabel#titre { font-size: 22px; font-weight: 700; }
 QLabel#sous { color: #9ca3af; font-size: 12px; }
 QLabel#role, QLabel#etat { color: #9ca3af; font-size: 12px; }
+QLabel#details { color: #d1d5db; font-size: 12px; }
 QFrame#carte { background: #1b2027; border: 1px solid #2a313b; border-radius: 10px; }
 QFrame#carte[inactif="true"] { background: #15191e; }
 QPushButton { background: #2a313b; color: #e5e7eb; border: none; border-radius: 6px; padding: 6px 14px; }
@@ -81,7 +82,11 @@ class Carte(QFrame):
         role.setObjectName("role")
         self.etat = QLabel()
         self.etat.setObjectName("etat")
-        for w in (nom, role, self.etat):
+        self.details = QLabel()
+        self.details.setObjectName("details")
+        self.details.setWordWrap(True)
+        self.details.hide()
+        for w in (nom, role, self.etat, self.details):
             texte.addWidget(w)
         h.addLayout(texte, 1)
         self.actif = QCheckBox("Enabled")
@@ -121,9 +126,19 @@ class Carte(QFrame):
 
     def maj(self):
         m = self.mod
-        self.point.setStyleSheet(pastille(COULEURS.get(m.etat, "#6b7280")))
-        t = M.TEXTES.get(m.etat, m.etat)
+        r = m.rapport()
+        if r:                                              # le module dit lui-même où il en est (contrat « mode hub »)
+            couleur = GLOBAL.get(r.get("niveau"), COULEURS[m.etat])
+            t = r.get("texte") or M.TEXTES[m.etat]
+            if m.etat == M.EXTERNE:
+                t += " (started outside SuperHub)"
+            det = " · ".join("%s: %s" % (l, v) for l, v in r.get("details", []))
+        else:
+            couleur, t, det = COULEURS.get(m.etat, "#6b7280"), M.TEXTES.get(m.etat, m.etat), ""
+        self.point.setStyleSheet(pastille(couleur))
         self.etat.setText(t + (" — " + m.detail if m.detail else ""))
+        self.details.setText(det)
+        self.details.setVisible(bool(det))
         marche = m.en_marche() or m.etat == M.ARRET
         self.bouton.setText("Stop" if marche else "Start")
         self.bouton.setObjectName("arreter" if marche else "demarrer")
@@ -243,7 +258,8 @@ class Fenetre(QWidget):
         if c != self.icone_couleur:
             self.icone_couleur = c
             self.tray.setIcon(icone(c))
-        bulles = ["%s: %s" % (m.d["nom"], M.TEXTES.get(m.etat, m.etat)) for m in self.g.modules if m.actif]
+        bulles = ["%s: %s" % (m.d["nom"], (m.rapport() or {}).get("texte") or M.TEXTES.get(m.etat, m.etat))
+                  for m in self.g.modules if m.actif]
         self.tray.setToolTip(("SuperHub\n" + "\n".join(bulles))[:127])
 
     def notifier(self, texte):

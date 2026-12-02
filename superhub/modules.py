@@ -70,7 +70,7 @@ DEFAUTS = [
         "exe": "",
         "ligne": "superbridge.py",
         "detect": {"mutex": "Local\\pavjs_superbridge_coeur"},
-        "arret": {},
+        "arret": {"evenement": "Local\\superhub-superbridge-quit"},      # contrat « mode hub » (H2)
         "journal": [r"C:\superbridge\journaux\*.txt"],
         "admin": False,
     },
@@ -157,8 +157,9 @@ def journal_recent(m):
 
 
 class Module:
-    def __init__(self, d, dossier_sorties, log):
+    def __init__(self, d, dossier_sorties, log, recepteur=None):
         self.d = d
+        self.recepteur = recepteur  # états envoyés par le module (contrat « mode hub »), ou None
         self.id = d["id"]
         self.proc = None            # processus lancé par le hub
         self.etat = ARRETE
@@ -208,6 +209,19 @@ class Module:
     def en_marche(self):
         return self.etat in (DEMARRAGE, MARCHE, EXTERNE)
 
+    def rapport(self):
+        """Dernier état envoyé par le module lui-même (frais, et seulement s'il tourne), ou None."""
+        if self.recepteur is None or not self.en_marche():
+            return None
+        return self.recepteur.dernier(self.id)
+
+    def environnement(self):
+        env = dict(os.environ)
+        if self.recepteur is not None:
+            env["SUPERHUB_ETAT"] = self.recepteur.adresse
+            env["SUPERHUB_ID"] = self.id
+        return env
+
     # -- démarrage / arrêt ---------------------------------------------------------------------------------------
     def demarrer(self):
         with self.verrou:
@@ -218,6 +232,7 @@ class Module:
                 os.makedirs(self.dossier_sorties, exist_ok=True)
                 f = open(sortie, "w", encoding="utf-8", errors="replace")
                 self.proc = subprocess.Popen(self.d["cmd"], cwd=self.d.get("cwd") or None, stdout=f,
+                                             env=self.environnement(),
                                              stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                              creationflags=winproc.CREATE_NO_WINDOW if winproc.WIN else 0)
                 f.close()
@@ -302,6 +317,8 @@ class Module:
                     pass
                 self.proc = None
             reste = detecte(self.d)
+            if self.recepteur is not None:
+                self.recepteur.oublier(self.id)
             if reste:
                 self.etat, self.detail, self.arret_demande = EXTERNE, "could not be stopped", False
             else:
@@ -312,8 +329,8 @@ class Module:
 class Gestionnaire:
     """Les modules, dans l'ordre de démarrage ; les actions longues tournent dans des fils à part."""
 
-    def __init__(self, defs, dossier_sorties, log):
-        self.modules = [Module(d, dossier_sorties, log) for d in defs]
+    def __init__(self, defs, dossier_sorties, log, recepteur=None):
+        self.modules = [Module(d, dossier_sorties, log, recepteur) for d in defs]
         self.par_id = {m.id: m for m in self.modules}
         self.log = log
         self._fil = None
@@ -357,9 +374,10 @@ class Gestionnaire:
     def etat_global(self):
         """'vert' : tous les modules actifs tournent ; 'orange' : certains ; 'rouge' : un plantage ; 'gris' : aucun."""
         actifs = [m for m in self.modules if m.actif]
-        if any(m.etat in (PLANTE, ERREUR) for m in actifs):
+        niveaux = [(m.rapport() or {}).get("niveau") for m in actifs]
+        if any(m.etat in (PLANTE, ERREUR) for m in actifs) or "rouge" in niveaux:
             return "rouge"
         n = sum(m.en_marche() for m in actifs)
         if actifs and n == len(actifs):
-            return "vert"
+            return "orange" if "orange" in niveaux else "vert"
         return "orange" if n else "gris"

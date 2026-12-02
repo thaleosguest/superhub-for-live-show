@@ -58,7 +58,14 @@ def main(argv=None):
     journal.ecrire("%s %s%s, admin : %s, réglages : %s" % (APP_NAME, VERSION, " (démo)" if a.demo else "",
                                                           "oui" if winproc.est_admin() else "non",
                                                           "aucun (démo)" if a.demo else a.config))
-    g = modules.Gestionnaire(defs, os.path.join(config.DOSSIER, "journaux"), journal.ecrire)
+    from superhub.recepteur import Recepteur, PORT
+    port = int(reglages.get("port_etat", PORT))
+    try:
+        recepteur = Recepteur(0 if a.demo else port, log=journal.ecrire)
+    except OSError as e:                                   # port pris : un port libre, transmis aux modules
+        recepteur = Recepteur(0, log=journal.ecrire)
+        journal.ecrire("Port d'état %d pris (%s) : %d à la place." % (port, e, recepteur.port))
+    g = modules.Gestionnaire(defs, os.path.join(config.DOSSIER, "journaux"), journal.ecrire, recepteur)
     g.rafraichir()
 
     def surveiller():
