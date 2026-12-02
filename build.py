@@ -5,7 +5,7 @@
     py build.py --sans-pxr           # garder le pxr déjà compilé (build\\out\\pxr)…  (idem --sans-<module>)
 
 Sources des modules (versions figées par leur branche / tag, voir PLAN.md) — chemins modifiables :
-  --superbridge C:\\superbridge                                   (0.3.8, dépôt commun superbridge.git)
+  --superbridge C:\\superbridge                                   (0.3.9, dépôt commun superbridge.git)
   --xtouch      C:\\superhub-sources\\xtouch-lv1                   (0.9.3, branche dev-0.9.3)
   --gainrecall  C:\\superhub-sources\\x32-gain-recall              (3.2.1, branche dev-3.2.1)
   --pxr         Documents\\Claude\\.claudecode\\push et xtouch for resolume  (0.2.3, venv Python 3.12 à lui)
