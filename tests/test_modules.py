@@ -131,5 +131,13 @@ for refuse in (False, True):
     else:
         check("fermé par sa croix", p.poll() is not None and m.etat == M.ARRETE)
 
+# 10. SuperHub installé : modules dans <racine>\modules\…, XTouch-LV1 en relais
+inst = {d["id"]: d for d in M.defauts_installes(r"C:\SH")}
+check("installé : xtouch", inst["xtouch"]["cmd"][0] == r"C:\SH\modules\xtouch-lv1\XTouch-LV1.exe"
+      and "--sans-usb" in inst["xtouch"]["cmd"] and inst["xtouch"]["exe"] == inst["xtouch"]["cmd"][0])
+check("installé : super bridge exe", inst["superbridge"]["cmd"] == [r"C:\SH\modules\superbridge\SuperBridge.exe"]
+      and inst["superbridge"]["journal"] == [r"C:\SH\modules\superbridge\journaux\*.txt"])
+check("installé : REAPER inchangé", inst["reaper"]["cmd"][0].endswith(r"REAPER LV1\reaper.exe"))
+
 print("OK" if ok else "ÉCHEC : " + ", ".join(pourquoi))
 sys.exit(0 if ok else 1)

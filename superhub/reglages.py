@@ -218,7 +218,327 @@ class PageSuperBridge(QWidget):
                 self.cfg = cfg
 
 
-PAGES = {"superbridge": PageSuperBridge}
+# ── page de pxr (%APPDATA%\push-xtouch-resolume\config.yaml, commentaires gardés) ────────────────────────────────
+class PagePxr(QWidget):
+    titre = "Push → Arena"
+    CHAMPS = {"host": ("arena", "host"), "port": ("arena", "port"), "push": ("push2", "enabled"),
+              "ecran": ("push2", "display"), "xtouch": ("mcu", 0, "enabled"), "log": ("log_level",)}
+
+    def __init__(self, mod):
+        super().__init__()
+        self.mod = mod
+        self.dossier = os.path.join(os.environ.get("APPDATA", ""), "push-xtouch-resolume")
+        self.chemin = os.path.join(self.dossier, "config.yaml")
+        v = QVBoxLayout(self)
+        try:
+            with open(self.chemin, encoding="utf-8", newline="") as f:      # fins de ligne gardées telles quelles
+                self.texte = f.read()
+        except OSError as e:
+            self.texte = None
+            v.addWidget(QLabel("pxr settings can't be read (start pxr once):\n%s" % e))
+            return
+        from . import yamlligne as Y
+        self.Y = Y
+        val = {k: Y.lire(self.texte, p) for k, p in self.CHAMPS.items()}
+
+        g = QGroupBox("Resolume Arena (webserver)")
+        gl = QGridLayout(g)
+        gl.addWidget(QLabel("Address"), 0, 0)
+        self.host = QComboBox()
+        self.host.setEditable(True)
+        recents = self._recents()
+        for h in [str(val["host"] or "127.0.0.1")] + [h for h in recents if h != val["host"]] + ["127.0.0.1"]:
+            if self.host.findText(h) < 0:
+                self.host.addItem(h)
+        self.host.setCurrentIndex(0)
+        gl.addWidget(self.host, 0, 1)
+        self.port = QSpinBox()
+        self.port.setRange(1, 65535)
+        self.port.setValue(int(val["port"] or 8080))
+        gl.addWidget(self.port, 0, 2)
+        tester = QPushButton("Test")
+        tester.clicked.connect(self._tester)
+        gl.addWidget(tester, 0, 3)
+        self.resultat = QLabel("127.0.0.1 = Arena on this PC; Tailscale 100.x.y.z for another PC")
+        self.resultat.setObjectName("role")
+        self.resultat.setWordWrap(True)
+        gl.addWidget(self.resultat, 1, 0, 1, 4)
+        v.addWidget(g)
+
+        g2 = QGroupBox("Controllers")
+        f2 = QVBoxLayout(g2)
+        self.push = QCheckBox("Ableton Push 2 (USB)")
+        self.push.setChecked(bool(val["push"]))
+        self.ecran = QCheckBox("Push 2 display (clip names, thumbnails)")
+        self.ecran.setChecked(bool(val["ecran"]))
+        self.xtouch = QCheckBox("X-Touch in pxr")
+        self.xtouch.setChecked(bool(val["xtouch"]))
+        self.xtouch.setToolTip("Keep it off while the Super Bridge uses the X-Touch on this PC")
+        for w in (self.push, self.ecran, self.xtouch):
+            f2.addWidget(w)
+        note = QLabel("X-Touch: keep it off when the Super Bridge drives the X-Touch (one owner per surface).")
+        note.setObjectName("role")
+        note.setWordWrap(True)
+        f2.addWidget(note)
+        v.addWidget(g2)
+
+        g3 = QGroupBox("Log")
+        f3 = QHBoxLayout(g3)
+        f3.addWidget(QLabel("Level"))
+        self.log = QComboBox()
+        self.log.addItems(["INFO", "DEBUG", "WARNING"])
+        self.log.setCurrentText(str(val["log"] or "INFO").upper())
+        f3.addWidget(self.log)
+        f3.addStretch(1)
+        v.addWidget(g3)
+        fichier = QLabel("File: %s (comments kept; Push MIDI ports and mapping: edit the file)" % self.chemin)
+        fichier.setObjectName("role")
+        fichier.setWordWrap(True)
+        v.addWidget(fichier)
+        v.addStretch(1)
+
+    def _recents(self):
+        try:
+            import json
+            with open(os.path.join(self.dossier, "recent_hosts.json"), encoding="utf-8") as f:
+                return [h for h in json.load(f) if isinstance(h, str)]
+        except (OSError, ValueError):
+            return []
+
+    def _hote(self):
+        """« IP », « nom » ou « IP:port » tapé dans la liste -> (hôte, port)."""
+        t = self.host.currentText().strip()
+        if t.count(":") == 1 and t.split(":")[1].isdigit():
+            h, p = t.split(":")
+            return h.strip(), int(p)
+        return t, self.port.value()
+
+    def _tester(self):
+        import json
+        import urllib.request
+        from PySide6.QtCore import Qt
+        from PySide6.QtWidgets import QApplication
+        h, p = self._hote()
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            with urllib.request.urlopen("http://%s:%d/api/v1/product" % (h, p), timeout=3) as r:
+                d = json.loads(r.read().decode("utf-8"))
+            self.resultat.setText("✓ Arena answers: %s %s.%s.%s" % (d.get("name", "Arena"), d.get("major", "?"),
+                                                                    d.get("minor", "?"), d.get("micro", "?")))
+        except Exception as e:                             # noqa: BLE001 — le message suffit
+            self.resultat.setText("✗ No answer from %s:%d — %s (Arena started? Webserver on? firewall?)"
+                                  % (h, p, getattr(e, "reason", e)))
+        finally:
+            QApplication.restoreOverrideCursor()
+
+    def valider(self):
+        if self.texte is None:
+            return ["pxr settings can't be read"]
+        h, _ = self._hote()
+        import re
+        return [] if re.fullmatch(r"[A-Za-z0-9.\-_]+", h or "") else ["Arena address: « %s »" % h]
+
+    def appliquer(self, _reglages):
+        if self.texte is None:
+            return
+        h, p = self._hote()
+        t = self.texte
+        for cle, valeur in (("host", h), ("port", p), ("push", self.push.isChecked()),
+                            ("ecran", self.ecran.isChecked()), ("xtouch", self.xtouch.isChecked()),
+                            ("log", self.log.currentText())):
+            try:
+                t = self.Y.poser(t, self.CHAMPS[cle], valeur)
+            except KeyError:
+                if cle in ("host", "port"):
+                    raise OSError("config.yaml has no arena.%s line" % cle)
+        if t != self.texte:
+            with open(self.chemin, "w", encoding="utf-8", newline="") as f:
+                f.write(t)
+            self.texte = t
+        try:                                               # adresses récentes partagées avec le menu de pxr
+            import json
+            adr = h if p == 8080 else "%s:%d" % (h, p)
+            liste = [adr] + [x for x in self._recents() if x != adr]
+            with open(os.path.join(self.dossier, "recent_hosts.json"), "w", encoding="utf-8") as f:
+                json.dump(liste[:6], f, indent=1)
+        except OSError:
+            pass
+
+
+# ── page de XTouch-LV1 : ses options de lancement (arguments de l'onglet Program) ─────────────────────────────────
+class PageXTouch(QWidget):
+    """XTouch-LV1 n'a pas de fichier de réglages pour ces choix : ce sont ses options de ligne de commande (0.9.x).
+    La page les construit et les montre dans l'onglet Program (seul à écrire superhub.json) ; options inconnues
+    gardées telles quelles."""
+    titre = "XTouch-LV1"
+    DRAPEAUX = ("--clic-lv1", "--attendre", "--sans-usb", "--sans-recherche", "--ext-droite", "--lecture-seule",
+                "--sans-gain-recall", "--sans-reaper-lv1")
+    VALEURS = ("--rtpmidi", "--mixer", "--x32", "--host", "--port")
+    MODES = (("relay", "Through the Super Bridge on this PC (relay, port 9310) — recommended with the Super Bridge"),
+             ("ethernet", "Its own X-Touch over Ethernet (RTP-MIDI, xtouch_rtpmidi.json / search)"),
+             ("usb", "X-Touch over USB"))
+
+    def __init__(self, mod):
+        super().__init__()
+        self.mod, self.prog = mod, None
+        self.drapeaux, self.valeurs, self.autres = self._lire(list(mod.d.get("cmd") or [""])[1:])
+        v = QVBoxLayout(self)
+        g = QGroupBox("X-Touch connection")
+        f = QVBoxLayout(g)
+        self.mode = QComboBox()
+        for cle, texte in self.MODES:
+            self.mode.addItem(texte, cle)
+        d = self.drapeaux
+        mode = ("relay" if "--sans-usb" in d and self.valeurs.get("--rtpmidi") == "aucun"
+                else "ethernet" if "--sans-usb" in d else "usb")
+        self.mode.setCurrentIndex([c for c, _ in self.MODES].index(mode))
+        f.addWidget(self.mode)
+        self.ext_droite = QCheckBox("Extender on the right of the X-Touch")
+        self.ext_droite.setChecked("--ext-droite" in d)
+        f.addWidget(self.ext_droite)
+        v.addWidget(g)
+
+        g2 = QGroupBox("LV1")
+        f2 = QGridLayout(g2)
+        self.clic = QCheckBox("Clicks in the LV1 window (layers, modes, selection) — needs admin")
+        self.clic.setChecked("--clic-lv1" in d)
+        f2.addWidget(self.clic, 0, 0, 1, 3)
+        f2.addWidget(QLabel("Mixer followed"), 1, 0)
+        self.mixer = QComboBox()
+        for t, c in (("Automatic (tab shown)", "auto"), ("Mixer 1", "1"), ("Mixer 2", "2")):
+            self.mixer.addItem(t, c)
+        self.mixer.setCurrentIndex(max(0, self.mixer.findData(self.valeurs.get("--mixer", "auto"))))
+        f2.addWidget(self.mixer, 1, 1)
+        f2.addWidget(QLabel("Fixed LV1 (empty = this PC / automatic)"), 2, 0)
+        self.host = QLineEdit(self.valeurs.get("--host", ""))
+        self.host.setPlaceholderText("IP")
+        self.port = QLineEdit(self.valeurs.get("--port", ""))
+        self.port.setPlaceholderText("port")
+        f2.addWidget(self.host, 2, 1)
+        f2.addWidget(self.port, 2, 2)
+        self.lecture = QCheckBox("Read only (nothing sent to the LV1: for tests)")
+        self.lecture.setChecked("--lecture-seule" in d)
+        f2.addWidget(self.lecture, 3, 0, 1, 3)
+        v.addWidget(g2)
+
+        g3 = QGroupBox("Other programs")
+        f3 = QGridLayout(g3)
+        x32 = self.valeurs.get("--x32", "http://127.0.0.1:8032")
+        self.gr = QCheckBox("X32 gain on the encoders, from Gain Recall at")
+        self.gr.setChecked(x32.lower() not in ("aucun", "none", "off"))
+        self.gr_url = QLineEdit(x32 if self.gr.isChecked() else "http://127.0.0.1:8032")
+        f3.addWidget(self.gr, 0, 0)
+        f3.addWidget(self.gr_url, 0, 1)
+        self.hub_lance = QCheckBox("SuperHub starts Gain Recall and REAPER LV1 (XTouch-LV1 doesn't)")
+        self.hub_lance.setChecked("--sans-gain-recall" in d and "--sans-reaper-lv1" in d)
+        f3.addWidget(self.hub_lance, 1, 0, 1, 2)
+        v.addWidget(g3)
+        note = QLabel("These are XTouch-LV1 0.9.x start options; they are shown in the Program tab.")
+        note.setObjectName("role")
+        v.addWidget(note)
+        v.addStretch(1)
+        for w in (self.mode, self.mixer):
+            w.currentIndexChanged.connect(self._maj)
+        for w in (self.ext_droite, self.clic, self.lecture, self.gr, self.hub_lance):
+            w.toggled.connect(self._maj)
+        for w in (self.host, self.port, self.gr_url):
+            w.textChanged.connect(self._maj)
+
+    def _lire(self, args):
+        drapeaux, valeurs, autres, i = set(), {}, [], 0
+        while i < len(args):
+            a = args[i]
+            if a in self.DRAPEAUX:
+                drapeaux.add(a)
+            elif a in self.VALEURS and i + 1 < len(args):
+                valeurs[a] = args[i + 1]
+                i += 1
+            else:
+                autres.append(a)
+            i += 1
+        return drapeaux, valeurs, autres
+
+    def lier(self, prog):
+        self.prog = prog
+
+    def arguments(self):
+        a = []
+        mode = self.mode.currentData()
+        if self.clic.isChecked():
+            a.append("--clic-lv1")
+        if mode == "relay":
+            a += ["--attendre", "--sans-usb", "--sans-recherche", "--rtpmidi", "aucun"]
+        elif mode == "ethernet":
+            a.append("--sans-usb")
+        else:
+            a += ["--sans-recherche", "--rtpmidi", "aucun"]
+        if self.ext_droite.isChecked():
+            a.append("--ext-droite")
+        if self.mixer.currentData() != "auto":
+            a += ["--mixer", self.mixer.currentData()]
+        if self.host.text().strip():
+            a += ["--host", self.host.text().strip()]
+        if self.port.text().strip():
+            a += ["--port", self.port.text().strip()]
+        if self.lecture.isChecked():
+            a.append("--lecture-seule")
+        url = self.gr_url.text().strip() or "http://127.0.0.1:8032"
+        if not self.gr.isChecked():
+            a += ["--x32", "aucun"]
+        elif url != "http://127.0.0.1:8032":
+            a += ["--x32", url]
+        if self.hub_lance.isChecked():
+            a += ["--sans-gain-recall", "--sans-reaper-lv1"]
+        return a + self.autres
+
+    def _maj(self, *_):
+        if self.prog is not None:
+            self.prog.args.setText(subprocess.list2cmdline(self.arguments()))
+
+    def valider(self):
+        p = self.port.text().strip()
+        return [] if not p or p.isdigit() else ["LV1 port: « %s »" % p]
+
+    def appliquer(self, _reglages):
+        pass                                               # l'onglet Program écrit (arguments déjà à jour)
+
+
+# ── Gain Recall : ses réglages sont dans sa propre page ───────────────────────────────────────────────────────────
+class PageGainRecall(QWidget):
+    titre = "X32 Gain Recall"
+
+    def __init__(self, mod):
+        super().__init__()
+        self.mod = mod
+        v = QVBoxLayout(self)
+        t = QLabel("X32 Gain Recall has its own settings (consoles, LAN / tablet code, scenes, routing, Stage Patch, "
+                   "TouchOSC) in its page and in its float window over the LV1.")
+        t.setWordWrap(True)
+        v.addWidget(t)
+        b = QPushButton("Open Gain Recall's page")
+        b.setObjectName("demarrer")
+        b.clicked.connect(self._ouvrir)
+        v.addWidget(b)
+        self.etat = QLabel("It must be running (Start it in SuperHub first).")
+        self.etat.setObjectName("role")
+        v.addWidget(self.etat)
+        v.addStretch(1)
+
+    def _ouvrir(self):
+        url = (self.mod.d.get("detect") or {}).get("http", "http://127.0.0.1:8032/api/state").split("/api/")[0] + "/"
+        if self.mod.en_marche():
+            os.startfile(url)
+        else:
+            self.etat.setText("Gain Recall isn't running: Start it first, then open its page.")
+
+    def valider(self):
+        return []
+
+    def appliquer(self, _reglages):
+        pass
+
+
+PAGES = {"superbridge": PageSuperBridge, "pxr": PagePxr, "xtouch": PageXTouch, "gainrecall": PageGainRecall}
 
 
 # ── la fenêtre ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -234,7 +554,11 @@ class FenetreReglages(QDialog):
         self.pages = []
         if mod.id in PAGES:
             self.pages.append(PAGES[mod.id](mod))
-        self.pages.append(PageProgramme(mod))
+        prog = PageProgramme(mod)
+        for p in self.pages:
+            if hasattr(p, "lier"):
+                p.lier(prog)                               # la page écrit ses options dans l'onglet Program
+        self.pages.append(prog)
         for p in self.pages:
             self.onglets.addTab(p, p.titre)
         v.addWidget(self.onglets)

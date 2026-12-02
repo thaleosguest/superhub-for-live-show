@@ -39,8 +39,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     if not (a.demo or a.sans_admin or a.apres_relance or winproc.est_admin()):
-        if winproc.relancer_en_admin([os.path.abspath(__file__)] + (argv if argv is not None else sys.argv[1:])
-                                     + ["--apres-relance"]):
+        script = [] if getattr(sys, "frozen", False) else [os.path.abspath(__file__)]
+        if winproc.relancer_en_admin(script + (argv if argv is not None else sys.argv[1:]) + ["--apres-relance"]):
             return 0                                       # la copie admin prend le relais
 
     from PySide6.QtWidgets import QApplication, QMessageBox

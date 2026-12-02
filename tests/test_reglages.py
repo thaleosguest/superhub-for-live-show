@@ -27,6 +27,8 @@ def check(nom, cond):
 
 
 app = QApplication([])
+VRAI_SB = r"C:\superbridge\superbridge.json"           # garde-fou : le test ne doit JAMAIS écrire chez Joseph
+vrai_avant = os.path.getmtime(VRAI_SB) if os.path.exists(VRAI_SB) else None
 tmp = tempfile.mkdtemp(prefix="superhub_reglages_")
 
 # 1. découpage des arguments comme Windows
@@ -73,6 +75,75 @@ if os.path.isdir(os.path.join(SB, "sb")):
     check("sb : IP refusée", any("10.0.0.300" in e for e in page.valider()))
 else:
     print("(super bridge absent : partie 3 sautée)")
+
+# 4. page pxr : config.yaml dans un faux %APPDATA%, commentaires gardés, adresses récentes
+from superhub import profils, yamlligne as Y  # noqa: E402
+from superhub.reglages import PagePxr, PageXTouch  # noqa: E402
+YAML = ("arena:\n  host: 100.64.0.10          # pc-pavjs par Tailscale\n  port: 8080\n"
+        "push2:\n  enabled: true\n  display: true\n"
+        "mcu:\n  - name: xtouch\n    enabled: false            # super bridge\n    transport: usb\n"
+        "log_level: INFO\n")
+appdata = os.path.join(tmp, "appdata")
+os.makedirs(os.path.join(appdata, "push-xtouch-resolume"))
+cy = os.path.join(appdata, "push-xtouch-resolume", "config.yaml")
+open(cy, "w", encoding="utf-8", newline="").write(YAML)
+os.environ["APPDATA"] = appdata
+pp = PagePxr(M.Module([d for d in M.definitions() if d["id"] == "pxr"][0], tmp, print))
+check("pxr : lu", pp.host.currentText() == "100.64.0.10" and pp.port.value() == 8080 and not pp.xtouch.isChecked())
+pp.host.setEditText("127.0.0.1:8081")
+pp.ecran.setChecked(False)
+pp.appliquer(reg)
+t = open(cy, encoding="utf-8", newline="").read()
+check("pxr : écrit", Y.lire(t, ("arena", "host")) == "127.0.0.1" and Y.lire(t, ("arena", "port")) == 8081
+      and Y.lire(t, ("push2", "display")) is False)
+check("pxr : commentaires gardés", "# pc-pavjs par Tailscale" in t and "# super bridge" in t)
+check("pxr : récentes", json.load(open(os.path.join(appdata, "push-xtouch-resolume", "recent_hosts.json")))[0]
+      == "127.0.0.1:8081")
+
+# 5. page XTouch-LV1 : options -> arguments de l'onglet Program
+mx = M.Module(dict(M.defauts_installes(tmp)[2]), tmp, print)
+px = PageXTouch(mx)
+prog = PageProgramme(mx)
+px.lier(prog)
+check("xtouch : relais lu", px.mode.currentData() == "relay" and px.clic.isChecked() and px.hub_lance.isChecked())
+px.mode.setCurrentIndex(2)                                 # USB
+px.gr.setChecked(False)
+args = winproc.decouper_ligne(prog.args.text())
+check("xtouch : USB", "--sans-usb" not in args and args[args.index("--rtpmidi") + 1] == "aucun")
+check("xtouch : sans Gain Recall", args[args.index("--x32") + 1] == "aucun")
+
+# 6. profils : instantané puis rappel (modules actifs, super bridge, Arena)
+if os.path.isdir(os.path.join(SB, "sb")):
+    reg2 = config.defaut()                         # le dossier de test passe par les réglages du hub, comme en vrai
+    reg2["modules"] = {"superbridge": {"cwd": dossier}}
+    g = M.Gestionnaire(M.definitions(reg2), tmp, print)
+    p1 = profils.capturer(reg2, g)
+    check("profil : capturé", p1["pxr"]["host"] == "127.0.0.1" and p1["superbridge"]["mode_depart"] == "lv1"
+          and p1["actifs"]["pxr"] is True)
+    p2 = json.loads(json.dumps(p1))
+    p2["actifs"]["pxr"] = False
+    p2["pxr"]["host"] = "100.64.0.10"
+    p2["superbridge"]["mode_depart"] = "lumiere"
+    changes = profils.appliquer(p2, reg2, g)
+    t = open(cy, encoding="utf-8", newline="").read()
+    cfg = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))
+    check("profil : rappelé", Y.lire(t, ("arena", "host")) == "100.64.0.10" and cfg["mode_depart"] == "lumiere"
+          and g.par_id["pxr"].actif is False and reg2["modules"]["pxr"]["actif"] is False)
+    check("profil : changés", changes == ["pxr", "superbridge"])
+    check("profil : rien à refaire", profils.appliquer(p2, reg2, g) == [])
+
+# 7. actions (contrat v2) : le libellé part avec l'état, le signal du hub appelle la fonction
+import superhub_client  # noqa: E402
+import threading  # noqa: E402
+fait = threading.Event()
+rp = superhub_client.Rapporteur("essai_actions", adresse="")
+superhub_client.ecouter_actions("essai_actions_%d" % os.getpid(), {"go": ("Go!", fait.set)}, rp)
+check("actions : libellés", rp.actions == [["go", "Go!"]])
+check("actions : signal", winproc.signaler(superhub_client.nom_action("essai_actions_%d" % os.getpid(), "go"))
+      and fait.wait(2))
+
+check("superbridge.json de Joseph intact",
+      (os.path.getmtime(VRAI_SB) if os.path.exists(VRAI_SB) else None) == vrai_avant)
 
 print("OK" if ok else "ÉCHEC : " + ", ".join(pourquoi))
 sys.exit(0 if ok else 1)

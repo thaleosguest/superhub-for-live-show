@@ -9,7 +9,7 @@ import time
 
 from PySide6.QtCore import Qt, QTimer, QRectF
 from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap
-from PySide6.QtWidgets import (QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QSystemTrayIcon, QVBoxLayout, QWidget)
 
 from . import APP_NAME, VERSION, config, modules as M, winproc
@@ -109,6 +109,12 @@ class Carte(QFrame):
         self.bouton.setFixedWidth(90)
         self.bouton.clicked.connect(self._bouton)
         h.addWidget(self.bouton)
+        self.act = QPushButton("Actions ▾")
+        self.act.setToolTip("What this module can do now (e.g. switch the X-Touch mode)")
+        self.act_menu = QMenu(self)
+        self.act_menu.aboutToShow.connect(self._remplir_actions)
+        self.act.setMenu(self.act_menu)
+        h.addWidget(self.act)
         self.regl = QPushButton("Settings")
         self.regl.setToolTip("Settings of this module")
         self.regl.clicked.connect(self._reglages)
@@ -131,6 +137,11 @@ class Carte(QFrame):
             self.fen.g.arreter(self.mod.id)
         else:
             self.fen.g.demarrer(self.mod.id)
+
+    def _remplir_actions(self):
+        self.act_menu.clear()
+        for libelle, faire in self.fen.actions_de(self.mod):
+            self.act_menu.addAction(libelle, faire)
 
     def _reglages(self):
         from .reglages import FenetreReglages
@@ -158,6 +169,7 @@ class Carte(QFrame):
         self.etat.setText(t + (" — " + m.detail if m.detail else ""))
         self.details.setText(det)
         self.details.setVisible(bool(det))
+        self.act.setVisible(bool(self.fen.actions_de(m)))
         marche = m.en_marche() or m.etat == M.ARRET
         self.bouton.setText("Stop" if marche else "Start")
         self.bouton.setObjectName("arreter" if marche else "demarrer")
@@ -193,6 +205,17 @@ class Fenetre(QWidget):
         titres.addWidget(t)
         titres.addWidget(s)
         haut.addLayout(titres, 1)
+        haut.addWidget(QLabel("Profile"))
+        self.profil = QComboBox()
+        self.profil.setMinimumWidth(130)
+        self.profil.setToolTip("Recall a place: modules enabled, Super Bridge settings, Arena address")
+        self.profil.activated.connect(self._choisir_profil)
+        haut.addWidget(self.profil)
+        sauver = QPushButton("Save…")
+        sauver.setToolTip("Save the current setup as a profile")
+        sauver.clicked.connect(self._sauver_profil)
+        haut.addWidget(sauver)
+        haut.addSpacing(12)
         self.tous_on = QPushButton("Start all")
         self.tous_on.setObjectName("demarrer")
         self.tous_on.clicked.connect(lambda: self.g.demarrer_tous())
@@ -237,11 +260,70 @@ class Fenetre(QWidget):
         self.tray.show()
         self.setWindowIcon(icone(GLOBAL["gris"]))
 
+        self._remplir_profils()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.maj)
         self.timer.start(300)
         self.vu = 0
         self.prevenu = False
+
+    # -- profils -------------------------------------------------------------------------------------------------
+    def _remplir_profils(self):
+        self.profil.blockSignals(True)
+        self.profil.clear()
+        noms = sorted(self.reglages.get("profils", {}))
+        if not noms:
+            self.profil.addItem("(none yet)")
+        for n in noms:
+            self.profil.addItem(n)
+        if self.reglages.get("profil") in noms:
+            self.profil.setCurrentText(self.reglages["profil"])
+        self.profil.blockSignals(False)
+
+    def _sauver_profil(self):
+        from PySide6.QtWidgets import QInputDialog
+        from . import profils
+        nom, ok = QInputDialog.getText(self, "Save profile", "Profile name (e.g. Show, Studio, Home):",
+                                       text=self.reglages.get("profil") or "")
+        nom = (nom or "").strip()
+        if not ok or not nom:
+            return
+        self.reglages.setdefault("profils", {})[nom] = profils.capturer(self.reglages, self.g)
+        self.reglages["profil"] = nom
+        self.enregistrer()
+        self.journal.ecrire("Profil « %s » enregistré." % nom)
+        self._remplir_profils()
+
+    def _choisir_profil(self, _i):
+        from . import profils
+        nom = self.profil.currentText()
+        p = self.reglages.get("profils", {}).get(nom)
+        if not p or nom == self.reglages.get("profil") and not self._confirmer(
+                "Recall profile « %s » again?" % nom):
+            self._remplir_profils()
+            return
+        if nom != self.reglages.get("profil") and not self._confirmer(
+                "Switch to profile « %s »?\n\nModules enabled, Super Bridge settings and Arena address are "
+                "recalled; running modules whose settings change are restarted." % nom):
+            self._remplir_profils()
+            return
+        try:
+            changes = profils.appliquer(p, self.reglages, self.g)
+        except OSError as e:
+            QMessageBox.critical(self, "Profile", "Could not apply the profile:\n%s" % e)
+            return
+        self.reglages["profil"] = nom
+        self.enregistrer()
+        for c in self.cartes:
+            c.actif.blockSignals(True)
+            c.actif.setChecked(c.mod.actif)
+            c.actif.blockSignals(False)
+        self.journal.ecrire("Profil « %s » rappelé (changé : %s)." % (nom, ", ".join(changes) or "rien"))
+        if changes:
+            self.g.redemarrer_plusieurs(set(changes))
+
+    def _confirmer(self, texte):
+        return QMessageBox.question(self, "Profile", texte) == QMessageBox.Yes
 
     # -- réglages ------------------------------------------------------------------------------------------------
     def enregistrer(self):
@@ -254,7 +336,8 @@ class Fenetre(QWidget):
 
     def _relancer_admin(self):
         import sys
-        if winproc.relancer_en_admin([os.path.abspath(sys.argv[0])] + sys.argv[1:] + ["--apres-relance"]):
+        script = [] if getattr(sys, "frozen", False) else [os.path.abspath(sys.argv[0])]
+        if winproc.relancer_en_admin(script + sys.argv[1:] + ["--apres-relance"]):
             self.quitter_vraiment = True
             QApplication.quit()
 
@@ -281,6 +364,22 @@ class Fenetre(QWidget):
                   for m in self.g.modules if m.actif]
         self.tray.setToolTip(("SuperHub\n" + "\n".join(bulles))[:127])
 
+    def actions_de(self, m):
+        """[(libellé, fonction)] : actions annoncées par le module (contrat v2) + actions du hub pour lui."""
+        out = []
+        if not m.en_marche():
+            return out
+        for nom, libelle in (m.rapport() or {}).get("actions", []):
+            out.append((libelle, lambda mid=m.id, nom=nom: self._action(mid, nom)))
+        for nom, libelle in m.d.get("actions_hub", []):
+            out.append((libelle, lambda m=m, nom=nom: M.action_hub(m.d, nom, self.journal.ecrire)))
+        return out
+
+    def _action(self, mid, nom):
+        import superhub_client
+        ok = winproc.signaler(superhub_client.nom_action(mid, nom))
+        self.journal.ecrire("%s : action « %s »%s." % (self.g.par_id[mid].d["nom"], nom, "" if ok else " refusée"))
+
     def notifier(self, texte):
         self.tray.showMessage("SuperHub", texte, QSystemTrayIcon.Information, 4000)
 
@@ -305,6 +404,8 @@ class Fenetre(QWidget):
             a.setEnabled(not self.g.occupe() and m.etat not in (M.ARRET, M.DEMARRAGE))
             a.triggered.connect(lambda on, mid=m.id: self.g.demarrer(mid) if on else self.g.arreter(mid))
             self.menu.addAction(a)
+            for libelle, faire in self.actions_de(m):
+                self.menu.addAction("      " + libelle, faire)
         self.menu.addSeparator()
         self.menu.addAction("Start all", lambda: self.g.demarrer_tous()).setEnabled(not self.g.occupe())
         self.menu.addAction("Stop all", lambda: self.g.arreter_tous()).setEnabled(not self.g.occupe())

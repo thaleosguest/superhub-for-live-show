@@ -15,6 +15,7 @@ import glob
 import json
 import os
 import subprocess
+import sys
 import threading
 import time
 import urllib.request
@@ -35,6 +36,7 @@ DEFAUTS = [
         "detect": {"http": "http://127.0.0.1:8032/api/state", "server": "X32GainRecall"},
         # Pas de changement dans Gain Recall : le hub lit sa page d'état (déjà lue par XTouch-LV1) et la traduit
         "adaptateur": "gainrecall",
+        "actions_hub": [["page", "Open Gain Recall's page"], ["float", "Show the float window"]],
         "arret": {"http_post": "http://127.0.0.1:8032/api/quit"},
         "journal": [r"%APPDATA%\X32 Gain Recall\x32_gain_recall.log"],
         "admin": True,
@@ -90,6 +92,35 @@ DEFAUTS = [
         "admin": False,
     },
 ]
+
+MODULES_INSTALLES = {
+    # SuperHub installé (exe compilé, H4) : chaque module est dans <dossier de SuperHub>\modules\<dossier>
+    "gainrecall": ("gain-recall", "XM32_Gain_Recall_LV1.exe", [], None),
+    "xtouch": ("xtouch-lv1", "XTouch-LV1.exe",
+               # relais du super bridge, Gain Recall et REAPER LV1 lancés par le hub
+               ["--clic-lv1", "--attendre", "--sans-usb", "--sans-recherche", "--rtpmidi", "aucun",
+                "--sans-gain-recall", "--sans-reaper-lv1"], "xtouch_journal_*.txt"),
+    "superbridge": ("superbridge", "SuperBridge.exe", [], r"journaux\*.txt"),
+    "pxr": ("pxr", "PushXTouchResolume.exe", [], None),
+}
+
+
+def defauts_installes(racine):
+    """Les définitions quand SuperHub est installé dans ``racine`` (REAPER LV1 reste celui de Total Control)."""
+    out = copy.deepcopy(DEFAUTS)
+    for d in out:
+        if d["id"] not in MODULES_INSTALLES:
+            continue
+        dossier, exe, args, journal = MODULES_INSTALLES[d["id"]]
+        cwd = os.path.join(racine, "modules", dossier)
+        d.update(cmd=[os.path.join(cwd, exe)] + args, cwd=cwd, exe=os.path.join(cwd, exe), ligne="")
+        if journal:
+            d["journal"] = [os.path.join(cwd, journal)]
+    return out
+
+
+if getattr(sys, "frozen", False):
+    DEFAUTS = defauts_installes(os.path.dirname(sys.executable))
 
 # États (affichés par la fenêtre ; textes d'écran en anglais, choix de Joseph)
 ARRETE, DEMARRAGE, MARCHE, EXTERNE, ARRET, PLANTE, ERREUR = (
@@ -193,6 +224,21 @@ def etat_gainrecall(s):
 
 
 ADAPTATEURS = {"gainrecall": etat_gainrecall}
+
+
+def action_hub(d, nom, log=print):
+    """Actions faites par le hub pour un module sans contrat (Gain Recall : sa page, son float par /api/show)."""
+    base = (d.get("detect") or {}).get("http", "").split("/api/")[0]
+    if nom == "page" and base:
+        os.startfile(base + "/")
+    elif nom == "float" and base:
+        try:
+            req = urllib.request.Request(base + "/api/show", data=b"{}", method="POST",
+                                         headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=2):
+                pass
+        except Exception as e:                             # noqa: BLE001
+            log("%s : « %s » refusé (%s)." % (d.get("nom"), nom, e))
 
 
 def journal_recent(m):
@@ -425,6 +471,16 @@ class Gestionnaire:
             m.arreter()
             m.demarrer()
         return self._lancer_fil(suite, "redemarrer-" + mid)
+
+    def redemarrer_plusieurs(self, ids):
+        """Redémarre ceux de ces modules qui tournent (après un profil), dans l'ordre de démarrage."""
+        def suite():
+            for m in self.modules:
+                if m.id in ids and m.en_marche():
+                    m.arreter()
+                    m.demarrer()
+                    m.attendre_demarrage(15.0)
+        return self._lancer_fil(suite, "redemarrer-profil")
 
     def demarrer_tous(self, delai=15.0):
         def suite():
