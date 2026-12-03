@@ -13,8 +13,9 @@ Un seul programme pour lancer, arrêter, surveiller et régler les logiciels d'u
 
 ## Installation
 
-`SuperHub_Setup_0.1.4.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
-raccourci « SuperHub for Live Show ». Il peut copier les réglages de XTouch-LV1 (calibration des faders…) et du
+`SuperHub_Setup_0.1.5.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
+raccourci « SuperHub for Live Show ». Il rebranche REAPER LV1 sur le XTouch-LV1 de SuperHub (noms des pistes,
+scènes ; REAPER LV1 fermé pendant l'installation). Il peut copier les réglages de XTouch-LV1 (calibration des faders…) et du
 super bridge déjà présents ; rien n'est écrasé. Désinstallation : Paramètres Windows › Applications.
 
 SuperHub demande les droits administrateur à chaque lancement (XTouch-LV1 et Gain Recall cliquent dans la LV1).

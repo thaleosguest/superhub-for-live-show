@@ -7,6 +7,13 @@
 - Réglages personnels : jamais écrasés. À la 1re installation, COPIE (les originaux ne bougent pas) des réglages de
   XTouch-LV1 installé par Total Control (calibration des faders, écran, choix de la LV1…) et de
   C:\\superbridge\\superbridge.json, si on le veut.
+- REAPER LV1 (0.1.5, panne du 2026-12-02 : pistes et scènes plus synchronisées) : XTouch-LV1 échange ses fichiers avec
+  les scripts LV1 de REAPER dans le dossier ``reaper`` À CÔTÉ DE SON EXE. REAPER LV1 a été branché par Total Control
+  sur ``Programs\\XTouch-LV1\\reaper`` ; le XTouch-LV1 de SuperHub écrit dans ``modules\\xtouch-lv1\\reaper``. L'installeur
+  rebranche donc REAPER LV1 sur les scripts de SuperHub (chemins des lignes « Custom: lv1_*.lua » de reaper-kb.ini,
+  mêmes identifiants de commande : boutons et raccourcis gardés ; ``dofile`` du bloc XTouch-LV1 de
+  Scripts\\__startup.lua), REAPER fermé, avec une sauvegarde ``.avant-superhub`` ; il pose aussi ``suite.json`` (chemin
+  de REAPER LV1) à côté de XTouch-LV1. La désinstallation rebranche sur Total Control s'il est encore là.
 - Raccourcis : menu Démarrer + bureau. Désinstallation : Paramètres Windows › Applications.
 
     SuperHub_Setup_<version>.exe               fenêtre d'installation
@@ -14,14 +21,16 @@
     « Uninstall SuperHub.exe » --desinstaller  (copie de l'installeur dans le dossier installé)
 """
 import ctypes
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import threading
 
 APP = "SuperHub for Live Show"
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
@@ -30,6 +39,111 @@ XTOUCH_TC = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "XTouch
 XTOUCH_PERSO = ["xtouch_courbe_fader.json", "xtouch_ecran.json", "xtouch_lv1_choix.json", "xtouch_couleurs.json",
                 "xtouch_rtpmidi.json"]
 SB_PERSO = r"C:\superbridge\superbridge.json"
+REAPER_LV1 = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "REAPER LV1")
+LIGNE_SCR = re.compile(r'^(SCR \d+ \d+ RS[0-9a-fA-F]+ "Custom: (lv1_[a-z_]+\.lua)") (.+)$')
+DEBUT_BLOC, FIN_BLOC = "-- XTouch-LV1 begin (installer, do not edit)", "-- XTouch-LV1 end"   # bloc de XTouch-LV1
+SAUVEGARDE = ".avant-superhub"
+
+
+# -- REAPER LV1 : scripts LV1 rebranchés sur le XTouch-LV1 installé (voir l'en-tête) -------------------------------
+def _lire(chemin):
+    with open(chemin, encoding="utf-8", errors="replace", newline="") as f:
+        return f.read().replace("\r\n", "\n").split("\n")
+
+
+def _ecrire(chemin, lignes):
+    """Comme REAPER et l'installeur de XTouch-LV1 : fin de ligne CRLF, une seule ligne vide à la fin."""
+    while lignes and lignes[-1] == "":
+        lignes = lignes[:-1]
+    if not os.path.exists(chemin + SAUVEGARDE):
+        shutil.copy2(chemin, chemin + SAUVEGARDE)        # la toute première version (avant SuperHub) est gardée
+    with open(chemin, "w", encoding="utf-8", newline="") as f:
+        f.write("\r\n".join(lignes) + "\r\n")
+
+
+def _chemin_scr(texte):
+    texte = texte.strip()
+    return texte[1:-1] if len(texte) > 1 and texte[0] == texte[-1] == '"' else texte
+
+
+def scripts_branches(reaper_dir):
+    """Dossiers où REAPER LV1 va chercher les scripts LV1 (lignes « Custom: lv1_*.lua » de reaper-kb.ini)."""
+    kb = os.path.join(reaper_dir, "reaper-kb.ini")
+    if not os.path.exists(kb):
+        return set()
+    return {os.path.normcase(os.path.dirname(_chemin_scr(m.group(3))))
+            for m in (LIGNE_SCR.match(l) for l in _lire(kb)) if m}
+
+
+def a_rebrancher(reaper_dir, scripts_dir):
+    """True si REAPER LV1 a des scripts LV1 qui ne sont pas dans ``scripts_dir``."""
+    dossiers = scripts_branches(reaper_dir)
+    return bool(dossiers) and dossiers != {os.path.normcase(os.path.normpath(scripts_dir))}
+
+
+def rebrancher_reaper(reaper_dir, scripts_dir, journal=print):
+    """Lignes « Custom: lv1_*.lua » de reaper-kb.ini et ``dofile`` du bloc XTouch-LV1 de __startup.lua -> scripts de
+    ``scripts_dir`` (identifiants de commande gardés). Seulement les scripts qui existent dans ``scripts_dir``.
+    REAPER doit être fermé (il réécrit reaper-kb.ini en quittant). Renvoie le nombre de lignes changées."""
+    kb = os.path.join(reaper_dir, "reaper-kb.ini")
+    if not os.path.exists(kb):
+        return 0
+    lignes, n = _lire(kb), 0
+    for i, l in enumerate(lignes):
+        m = LIGNE_SCR.match(l)
+        if not m:
+            continue
+        neuf = os.path.join(scripts_dir, m.group(2))
+        if os.path.exists(neuf) and os.path.normcase(_chemin_scr(m.group(3))) != os.path.normcase(neuf):
+            lignes[i] = "%s %s" % (m.group(1), ('"%s"' % neuf) if " " in neuf else neuf)
+            n += 1
+    if n:
+        _ecrire(kb, lignes)
+    demarrage = os.path.join(reaper_dir, "Scripts", "__startup.lua")
+    premier = os.path.join(scripts_dir, "lv1_firstrun.lua")
+    if os.path.exists(demarrage) and os.path.exists(premier):
+        lignes, dedans, change = _lire(demarrage), False, False
+        for i, l in enumerate(lignes):
+            if l == DEBUT_BLOC:
+                dedans = True
+            elif l == FIN_BLOC:
+                dedans = False
+            elif dedans and l.startswith("dofile([[") and l.rstrip().endswith("lv1_firstrun.lua]])"):
+                neuf = "dofile([[%s]])" % premier
+                if l != neuf:
+                    lignes[i], change, n = neuf, True, n + 1
+        if change:
+            _ecrire(demarrage, lignes)
+    if n:
+        journal("REAPER LV1 : scripts LV1 rebranchés sur %s" % scripts_dir)
+    return n
+
+
+def suite_json(xt_dir, reaper_dir):
+    """suite.json de XTouch-LV1 (chemin de REAPER LV1 : sa LED DISPLAY, REAPER devant), s'il n'y est pas déjà."""
+    exe = os.path.join(reaper_dir, "reaper.exe")
+    chemin = os.path.join(xt_dir, "suite.json")
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        data = {}
+    if not os.path.exists(exe) or data.get("reaper"):
+        return False
+    data["reaper"] = exe
+    with open(chemin, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=1)
+    return True
+
+
+def reaper_ouvert(reaper_dir):
+    """REAPER LV1 ouvert ? Un reaper.exe lancé en administrateur (par le hub) n'a pas de chemin lisible d'ici : compté
+    comme ouvert (prudence : il réécrirait reaper-kb.ini en quittant)."""
+    exe = os.path.join(reaper_dir, "reaper.exe").replace("'", "''")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "@(Get-Process reaper -ErrorAction SilentlyContinue | Where-Object { -not $_.Path -or "
+                        "$_.Path -eq '%s' }).Count" % exe], capture_output=True, text=True, creationflags=NO_WINDOW)
+    return r.stdout.strip() not in ("", "0")
 
 
 def contenu():
@@ -103,10 +217,18 @@ def installer(cible=CIBLE, bureau=True, copier_xtouch=True, copier_sb=True, jour
     src = contenu()
     if not os.path.isdir(src):
         return "Setup content missing (%s)." % src
+    xt = os.path.join(cible, "modules", "xtouch-lv1")
+    lien = systeme and a_rebrancher(REAPER_LV1, os.path.join(xt, "reaper"))
+    if lien and reaper_ouvert(REAPER_LV1):
+        return ("REAPER LV1 is open: close it (or Stop all in SuperHub), then install again.\n"
+                "Setup connects REAPER LV1 to SuperHub's XTouch-LV1 (track names and scenes sync).")
     premiere = not os.path.exists(os.path.join(cible, "SuperHub.exe"))
     journal("Installation dans %s…" % cible)
     copier(src, cible, journal)
-    xt = os.path.join(cible, "modules", "xtouch-lv1")
+    if lien:
+        rebrancher_reaper(REAPER_LV1, os.path.join(xt, "reaper"), journal)
+    if systeme and suite_json(xt, REAPER_LV1):
+        journal("XTouch-LV1 : chemin de REAPER LV1 noté (suite.json).")
     if copier_xtouch and os.path.isdir(XTOUCH_TC):
         for f in XTOUCH_PERSO:
             a, b = os.path.join(XTOUCH_TC, f), os.path.join(xt, f)
@@ -138,6 +260,11 @@ def desinstaller(cible=None, journal=print):
     occ = exes_occupes(cible)
     if occ:
         return "Still running: %s. Stop them and quit SuperHub first." % ", ".join(occ)
+    tc = os.path.join(XTOUCH_TC, "reaper")                # REAPER LV1 rendu à XTouch-LV1 de Total Control
+    if os.path.isdir(tc) and a_rebrancher(REAPER_LV1, tc):
+        if reaper_ouvert(REAPER_LV1):
+            return "REAPER LV1 is open: close it first (it is connected to SuperHub's XTouch-LV1)."
+        rebrancher_reaper(REAPER_LV1, tc, journal)
     menu, desk = dossiers_raccourcis()
     for d in (menu, desk):
         try:
@@ -173,8 +300,11 @@ def fenetre(mode):
                                                                    parent=root)
         root.destroy()
         return
-    ttk.Label(f, text="Installs SuperHub and its modules (X32 Gain Recall 3.2.1, XTouch-LV1 0.9.2,\n"
-                      "Super Bridge 0.3.5, Push → Arena 0.2.3) in:\n%s" % CIBLE).grid(sticky="w", pady=(6, 8))
+    ttk.Label(f, text="Installs SuperHub and its modules (X32 Gain Recall 3.2.1, XTouch-LV1 0.9.3,\n"
+                      "Super Bridge 0.3.9, Push → Arena 0.2.3) in:\n%s\n\n"
+                      "REAPER LV1 (if installed) is connected to SuperHub's XTouch-LV1\n"
+                      "(track names and scenes sync); close REAPER LV1 before installing." % CIBLE
+              ).grid(sticky="w", pady=(6, 8))
     v_bureau = tk.BooleanVar(value=True)
     v_xt = tk.BooleanVar(value=os.path.isdir(XTOUCH_TC))
     v_sb = tk.BooleanVar(value=os.path.exists(SB_PERSO))
