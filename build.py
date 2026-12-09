@@ -7,7 +7,7 @@
 Sources des modules (versions figées par leur branche / tag, voir PLAN.md) — chemins modifiables :
   --superbridge C:\\superbridge                                   (0.4.0, dépôt commun superbridge.git)
   --xtouch      C:\\superhub-sources\\xtouch-lv1                   (0.9.4, branche dev-0.9.4)
-  --gainrecall  C:\\superhub-sources\\x32-gain-recall              (3.2.1, branche dev-3.2.1)
+  --gainrecall  C:\\superhub-sources\\x32-gain-recall              (3.3.0-a6, branche dev-3.3)
   --pxr         Documents\\Claude\\.claudecode\\push et xtouch for resolume  (0.2.3, venv Python 3.12 à lui)
 
 Pourquoi plusieurs exes et pas un seul : XTouch-LV1 et Gain Recall ont chacun un paquet « lv1 » différent, et pxr
@@ -106,6 +106,7 @@ def gainrecall(src):
                  "--hidden-import", "x32_qt_float", "--hidden-import", "x32_qt_panels", "--hidden-import", "x32_qt_stage",
                  "--hidden-import", "lv1.remote", "--hidden-import", "lv1.colorclick", "--hidden-import", "touchosc.bridge",
                  "--hidden-import", "touchosc.mdns", "--hidden-import", "touchosc.build_tosc", "--hidden-import", "lv1.model",
+                 "--hidden-import", "lv1.showsession",
                  "--add-data", "%s;touchosc\\template" % os.path.join(src, "touchosc", "template"),
                  "--hidden-import", "PySide6.QtWidgets",
                  "--hidden-import", "PySide6.QtSvg", "--icon", os.path.join(src, "assets", "icon.ico"),
