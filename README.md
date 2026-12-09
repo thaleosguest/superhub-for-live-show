@@ -23,7 +23,8 @@ SuperHub demande les droits administrateur à chaque lancement (XTouch-LV1 et Ga
 ## Dans la fenêtre
 
 - une carte par module : état (vert / orange / rouge, envoyé par le module lui-même), **Enabled**, **Start / Stop**,
-  **Actions** (ex. X-Touch en mode LV1 / Lights), **Settings**, **Log** ;
+  **Actions** (ex. X-Touch en mode LV1 / Lights), **Settings** (ex. Super Bridge : chaque X-Touch en réseau ou en
+  USB), **Log** ;
 - **Start all / Stop all** dans l'ordre (Gain Recall → REAPER → XTouch-LV1 → Super Bridge → pxr) ;
 - **Profile** : Spectacle / Studio / Maison… (modules actifs, réglages du super bridge, adresse d'Arena) ;
 - une seule icône près de l'horloge ; fermer la fenêtre la cache, « Quit » demande s'il faut arrêter les modules.
@@ -31,6 +32,6 @@ SuperHub demande les droits administrateur à chaque lancement (XTouch-LV1 et Ga
 ## Développement
 
 `py hub.py` (sources, PySide6), `py hub.py --demo` (faux modules). Tests : `py tests/test_modules.py`,
-`py tests/test_contrat.py`, `py tests/test_reglages.py`. Compilation : `py build.py` (voir son en-tête).
+`py tests/test_contrat.py`, `py tests/test_reglages.py`, `py tests/test_installeur.py`. Compilation : `py build.py` (voir son en-tête).
 Contrat « mode hub » côté module : `superhub_client.py` (copié dans chaque
 module).
