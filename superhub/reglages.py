@@ -443,7 +443,8 @@ class PageXTouch(QWidget):
     titre = "XTouch-LV1"
     DRAPEAUX = ("--clic-lv1", "--attendre", "--sans-usb", "--sans-recherche", "--ext-droite", "--lecture-seule",
                 "--sans-gain-recall", "--sans-reaper-lv1")
-    VALEURS = ("--rtpmidi", "--mixer", "--x32", "--host", "--port")
+    VALEURS = ("--rtpmidi", "--mixer", "--x32", "--host", "--port", "--reaper", "--pilote", "--dossier-reaper")
+    REAPER_OSC = (8000, 9000)          # ports OSC de REAPER LV1 : il reçoit sur 8000, renvoie vers 9000 (Total Control)
     MODES = (("relay", "Through the Super Bridge on this PC (relay, port 9310) — recommended with the Super Bridge"),
              ("ethernet", "Its own X-Touch over Ethernet (RTP-MIDI, xtouch_rtpmidi.json / search)"),
              ("usb", "X-Touch over USB"))
@@ -503,16 +504,52 @@ class PageXTouch(QWidget):
         self.hub_lance.setChecked("--sans-gain-recall" in d and "--sans-reaper-lv1" in d)
         f3.addWidget(self.hub_lance, 1, 0, 1, 2)
         v.addWidget(g3)
+
+        # REAPER LV1 sur un autre PC (demande de Joseph du 2026-12-09) : XTouch-LV1 0.9.x --reaper / --pilote /
+        # --dossier-reaper. Sur l'autre PC : SuperHub avec REAPER LV1 seul, son dossier de scripts partagé.
+        g4 = QGroupBox("REAPER LV1")
+        f4 = QGridLayout(g4)
+        self.reaper_loin = QCheckBox("REAPER LV1 runs on another PC")
+        f4.addWidget(self.reaper_loin, 0, 0, 1, 2)
+        cible = self.valeurs.get("--reaper", "")
+        hote = cible.split(":")[0] if cible and cible.lower() not in ("aucun", "none", "off") else ""
+        self.reaper_loin.setChecked(bool(hote and hote not in ("127.0.0.1", "localhost")))
+        f4.addWidget(QLabel("REAPER PC address"), 1, 0)
+        self.reaper_ip = QLineEdit(hote if self.reaper_loin.isChecked() else "")
+        self.reaper_ip.setPlaceholderText("IP, e.g. 192.168.1.30")
+        f4.addWidget(self.reaper_ip, 1, 1)
+        f4.addWidget(QLabel("SoundGrid driver of that PC"), 2, 0)
+        self.pilote = QLineEdit(self.valeurs.get("--pilote", ""))
+        self.pilote.setPlaceholderText("name in the LV1 inventory, e.g. TracksLive-FL")
+        f4.addWidget(self.pilote, 2, 1)
+        f4.addWidget(QLabel("Shared folder of its LV1 scripts"), 3, 0)
+        self.dossier_reaper = QLineEdit(self.valeurs.get("--dossier-reaper", ""))
+        self.dossier_reaper.setPlaceholderText(r"\\REAPER-PC\lv1-reaper")
+        f4.addWidget(self.dossier_reaper, 3, 1)
+        aide = QLabel("On the REAPER PC: SuperHub with only REAPER LV1 enabled; share its folder "
+                      "modules\\xtouch-lv1\\reaper (read / write for this PC); in REAPER, Preferences > "
+                      "Control/OSC/web > XTouch-LV1: Device IP = this PC. Firewall: UDP 8000 in on the REAPER PC, "
+                      "UDP 9000 in on this PC. Disable the REAPER LV1 card here.")
+        aide.setWordWrap(True)
+        aide.setObjectName("role")
+        f4.addWidget(aide, 4, 0, 1, 2)
+        v.addWidget(g4)
+        self._reaper_vis()
         note = QLabel("These are XTouch-LV1 0.9.x start options; they are shown in the Program tab.")
         note.setObjectName("role")
         v.addWidget(note)
         v.addStretch(1)
         for w in (self.mode, self.mixer):
             w.currentIndexChanged.connect(self._maj)
-        for w in (self.ext_droite, self.clic, self.lecture, self.gr, self.hub_lance):
+        for w in (self.ext_droite, self.clic, self.lecture, self.gr, self.hub_lance, self.reaper_loin):
             w.toggled.connect(self._maj)
-        for w in (self.host, self.port, self.gr_url):
+        self.reaper_loin.toggled.connect(self._reaper_vis)
+        for w in (self.host, self.port, self.gr_url, self.reaper_ip, self.pilote, self.dossier_reaper):
             w.textChanged.connect(self._maj)
+
+    def _reaper_vis(self, *_):
+        for w in (self.reaper_ip, self.pilote, self.dossier_reaper):
+            w.setEnabled(self.reaper_loin.isChecked())
 
     def _lire(self, args):
         drapeaux, valeurs, autres, i = set(), {}, [], 0
@@ -559,6 +596,21 @@ class PageXTouch(QWidget):
             a += ["--x32", url]
         if self.hub_lance.isChecked():
             a += ["--sans-gain-recall", "--sans-reaper-lv1"]
+        if self.reaper_loin.isChecked():
+            ip = self.reaper_ip.text().strip()
+            if ip:
+                a += ["--reaper", "%s:%d:%d" % ((ip,) + self.REAPER_OSC)]
+            if self.pilote.text().strip():
+                a += ["--pilote", self.pilote.text().strip()]
+            if self.dossier_reaper.text().strip():
+                a += ["--dossier-reaper", self.dossier_reaper.text().strip()]
+            if "--sans-reaper-lv1" not in a:
+                a.append("--sans-reaper-lv1")              # jamais de REAPER LV1 local à lancer
+        else:
+            cible = self.valeurs.get("--reaper", "")       # REAPER local réglé à la main (ex. « aucun ») : gardé
+            hote = cible.split(":")[0]
+            if cible and (cible.lower() in ("aucun", "none", "off") or hote in ("127.0.0.1", "localhost")):
+                a += ["--reaper", cible]
         return a + self.autres
 
     def _maj(self, *_):
@@ -567,7 +619,16 @@ class PageXTouch(QWidget):
 
     def valider(self):
         p = self.port.text().strip()
-        return [] if not p or p.isdigit() else ["LV1 port: « %s »" % p]
+        err = [] if not p or p.isdigit() else ["LV1 port: « %s »" % p]
+        if self.reaper_loin.isChecked():
+            if not self.reaper_ip.text().strip() or " " in self.reaper_ip.text().strip():
+                err.append("REAPER PC address: empty or wrong")
+            if not self.pilote.text().strip():
+                err.append("SoundGrid driver of the REAPER PC: empty (tracks would be routed to this PC's driver)")
+            d = self.dossier_reaper.text().strip()
+            if not d.startswith("\\\\") and not d.startswith("//"):
+                err.append("Shared folder of the REAPER PC: a network path like \\\\REAPER-PC\\lv1-reaper")
+        return err
 
     def appliquer(self, _reglages):
         pass                                               # l'onglet Program écrit (arguments déjà à jour)

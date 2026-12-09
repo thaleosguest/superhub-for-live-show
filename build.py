@@ -6,7 +6,7 @@
 
 Sources des modules (versions figées par leur branche / tag, voir PLAN.md) — chemins modifiables :
   --superbridge C:\\superbridge                                   (0.4.0, dépôt commun superbridge.git)
-  --xtouch      C:\\superhub-sources\\xtouch-lv1                   (0.9.3, branche dev-0.9.3)
+  --xtouch      C:\\superhub-sources\\xtouch-lv1                   (0.9.4, branche dev-0.9.4)
   --gainrecall  C:\\superhub-sources\\x32-gain-recall              (3.2.1, branche dev-3.2.1)
   --pxr         Documents\\Claude\\.claudecode\\push et xtouch for resolume  (0.2.3, venv Python 3.12 à lui)
 

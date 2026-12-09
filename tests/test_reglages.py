@@ -141,6 +141,25 @@ px.gr.setChecked(False)
 args = winproc.decouper_ligne(prog.args.text())
 check("xtouch : USB", "--sans-usb" not in args and args[args.index("--rtpmidi") + 1] == "aucun")
 check("xtouch : sans Gain Recall", args[args.index("--x32") + 1] == "aucun")
+check("xtouch : REAPER local par défaut", not px.reaper_loin.isChecked() and "--reaper" not in args
+      and px.valider() == [])
+px.reaper_loin.setChecked(True)
+check("xtouch : REAPER distant incomplet refusé", len(px.valider()) == 3)
+px.reaper_ip.setText("192.0.2.30")
+px.pilote.setText("TracksLive-FL")
+px.dossier_reaper.setText(r"\\REAPER-PC\lv1-reaper")
+args = winproc.decouper_ligne(prog.args.text())
+check("xtouch : REAPER distant", px.valider() == [] and args[args.index("--reaper") + 1] == "192.0.2.30:8000:9000"
+      and args[args.index("--pilote") + 1] == "TracksLive-FL"
+      and args[args.index("--dossier-reaper") + 1] == r"\\REAPER-PC\lv1-reaper" and "--sans-reaper-lv1" in args)
+mx2 = M.Module(dict(M.defauts_installes(tmp)[2]), tmp, print)
+mx2.d["cmd"] = [mx2.d["cmd"][0]] + args
+px2 = PageXTouch(mx2)
+check("xtouch : REAPER distant relu", px2.reaper_loin.isChecked() and px2.reaper_ip.text() == "192.0.2.30"
+      and px2.pilote.text() == "TracksLive-FL" and px2.arguments().count("--sans-reaper-lv1") == 1)
+px2.reaper_loin.setChecked(False)
+a2 = px2.arguments()
+check("xtouch : retour en local", "--reaper" not in a2 and "--pilote" not in a2 and "--dossier-reaper" not in a2)
 
 # 6. profils : instantané puis rappel (modules actifs, super bridge, Arena)
 if os.path.isdir(os.path.join(SB, "sb")):
