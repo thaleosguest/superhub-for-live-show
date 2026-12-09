@@ -30,7 +30,7 @@ import sys
 import threading
 
 APP = "SuperHub for Live Show"
-VERSION = "0.1.7"
+VERSION = "0.1.8"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
@@ -189,7 +189,13 @@ def copier(src, dst, journal):
         rel = os.path.relpath(racine, src)
         os.makedirs(os.path.join(dst, rel), exist_ok=True)
         for f in fichiers:
-            shutil.copy2(os.path.join(racine, f), os.path.join(dst, rel, f))
+            cible = os.path.join(dst, rel, f)
+            try:
+                shutil.copy2(os.path.join(racine, f), cible)
+            except OSError as e:                     # fichier gardé ouvert : le dire (2026-12-09 : LV1 et QLC+ ouverts
+                # par SuperHub 0.1.7 gardaient SuperHub\_internal\VCRUNTIME140.dll)
+                raise OSError(e.errno, "%s\n%s\nA program still uses it: close the LV1, QLC+ and the other "
+                                       "programs SuperHub opened" % (e.strerror or e, cible)) from e
             n += 1
     journal("%d fichiers copiés." % n)
 

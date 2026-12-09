@@ -13,7 +13,7 @@ Un seul programme pour lancer, arrêter, surveiller et régler les logiciels d'u
 
 ## Installation
 
-`SuperHub_Setup_0.1.7.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
+`SuperHub_Setup_0.1.8.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
 raccourci « SuperHub for Live Show ». Il rebranche REAPER LV1 sur le XTouch-LV1 de SuperHub (noms des pistes,
 scènes ; REAPER LV1 fermé pendant l'installation). Il peut copier les réglages de XTouch-LV1 (calibration des faders…) et du
 super bridge déjà présents ; rien n'est écrasé. Désinstallation : Paramètres Windows › Applications.
@@ -29,15 +29,17 @@ SuperHub demande les droits administrateur à chaque lancement (XTouch-LV1 et Ga
 - **Profile** : Spectacle / Studio / Maison… (modules actifs, réglages du super bridge, adresse d'Arena) ;
 - une seule icône près de l'horloge ; fermer la fenêtre la cache, « Quit » demande s'il faut arrêter les modules.
 
-## REAPER LV1 sur un autre PC (0.1.7, pas encore essayé en vrai)
+## REAPER LV1 sur un autre PC (0.1.8)
 
-- PC de REAPER : Total Control (REAPER LV1) puis SuperHub, seule la carte REAPER LV1 active ; partager
-  `modules\xtouch-lv1\reaper` en lecture / écriture pour le PC de la LV1 ; dans REAPER, Preferences › Control/OSC/web
-  › XTouch-LV1 : Device IP = le PC de la LV1.
-- PC de la LV1 : Settings de XTouch-LV1 › « REAPER LV1 runs on another PC » (adresse, pilote SoundGrid de ce PC dans
-  l'inventaire de la LV1, dossier partagé) ; carte REAPER LV1 désactivée.
-- Pare-feu : UDP 8000 entrant sur le PC de REAPER, UDP 9000 entrant sur le PC de la LV1. DISPLAY / SAVE de la X-Touch
-  ne pilotent que le REAPER local.
+- PC de REAPER : REAPER LV1 et SuperHub installés, seule la carte REAPER LV1 active ; REAPER fermé, Settings de
+  REAPER LV1 › adresse(s) du PC de la LV1 › **Set up**. SuperHub partage alors SEULEMENT le dossier d'échange
+  (`modules\xtouch-lv1\reaper\exchange`, jamais les scripts que REAPER exécute) pour le compte Windows en cours,
+  ouvre UDP 8000 et TCP 445 aux seules adresses données et règle le renvoi OSC de REAPER. **Remove** défait tout.
+  La page affiche ce qu'il faut entrer sur le PC de la LV1.
+- PC de la LV1 : Settings de XTouch-LV1 › « REAPER LV1 runs on another PC » : adresse, pilote SoundGrid de ce PC dans
+  l'inventaire de la LV1, puis **Connect** (remplit le dossier partagé, ouvre UDP 9000 au seul PC de REAPER, Windows
+  demande le compte du PC de REAPER) ; carte REAPER LV1 désactivée. DISPLAY / SAVE de la X-Touch ne pilotent que le
+  REAPER local.
 
 ## Développement
 

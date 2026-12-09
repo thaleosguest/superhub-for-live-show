@@ -189,3 +189,55 @@ def relancer_en_admin(args):
     params = subprocess.list2cmdline(args)
     r = ctypes.windll.shell32.ShellExecuteW(None, "runas", exe, params, os.getcwd(), 1)
     return r > 32
+
+
+# ── programmes lancés par le hub compilé : sans les DLL de SuperHub (2026-12-09) ─────────────────────────────────
+# Le chargeur de PyInstaller donne au hub un dossier de DLL (SetDllDirectory = SuperHub\_internal) et met ce dossier
+# dans PATH ; les programmes lancés par le hub en héritaient : la LV1 et QLC+ (compagnons) chargeaient
+# SuperHub\_internal\VCRUNTIME140.dll et la gardaient ouverte -> installeur bloqué (WinError 32).
+def env_propre(env=None):
+    """Environnement d'un programme lancé par le hub : PATH sans les dossiers du hub compilé, variables de PyInstaller
+    retirées (un module compilé lancé par le hub ne doit pas se croire son enfant)."""
+    env = dict(os.environ if env is None else env)
+    base = getattr(sys, "_MEIPASS", None)
+    if base:
+        base = os.path.normcase(os.path.abspath(base))
+
+        def du_hub(p):
+            p = os.path.normcase(os.path.abspath(p))
+            return p == base or p.startswith(base + os.sep)
+        env["PATH"] = os.pathsep.join(p for p in env.get("PATH", "").split(os.pathsep) if p and not du_hub(p))
+        for k in ("QT_PLUGIN_PATH", "QML2_IMPORT_PATH"):  # posées par PyInstaller pour PySide6 : QLC+ (Qt) les lirait
+            if k in env and all(du_hub(p) for p in env[k].split(os.pathsep) if p):
+                del env[k]
+    for k in list(env):
+        if k.upper().startswith("_PYI_") or k.upper() == "_MEIPASS2":
+            del env[k]
+    if getattr(sys, "frozen", False):
+        env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return env
+
+
+class sans_dll_hub:
+    """``with winproc.sans_dll_hub(): Popen(...)`` : dossier de DLL du hub retiré le temps du lancement."""
+
+    def __enter__(self):
+        self.ancien = None
+        if WIN and getattr(sys, "frozen", False):
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            buf = ctypes.create_unicode_buffer(32768)
+            if k32.GetDllDirectoryW(32768, buf):
+                self.ancien = buf.value
+            k32.SetDllDirectoryW(None)
+        return self
+
+    def __exit__(self, *_):
+        if self.ancien:
+            ctypes.WinDLL("kernel32", use_last_error=True).SetDllDirectoryW(self.ancien)
+        return False
+
+
+def ouvrir(chemin):
+    """os.startfile sans les DLL du hub (journal, page web, dossier partagé…)."""
+    with sans_dll_hub():
+        os.startfile(chemin)

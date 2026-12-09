@@ -11,6 +11,7 @@ import os
 import runpy
 import subprocess
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox, QTabWidget,
                                QVBoxLayout, QWidget)
@@ -522,17 +523,23 @@ class PageXTouch(QWidget):
         self.pilote = QLineEdit(self.valeurs.get("--pilote", ""))
         self.pilote.setPlaceholderText("name in the LV1 inventory, e.g. TracksLive-FL")
         f4.addWidget(self.pilote, 2, 1)
-        f4.addWidget(QLabel("Shared folder of its LV1 scripts"), 3, 0)
+        f4.addWidget(QLabel("Shared folder"), 3, 0)
         self.dossier_reaper = QLineEdit(self.valeurs.get("--dossier-reaper", ""))
-        self.dossier_reaper.setPlaceholderText(r"\\REAPER-PC\lv1-reaper")
+        self.dossier_reaper.setPlaceholderText(r"\\REAPER-PC\REAPER-LV1")
         f4.addWidget(self.dossier_reaper, 3, 1)
-        aide = QLabel("On the REAPER PC: SuperHub with only REAPER LV1 enabled; share its folder "
-                      "modules\\xtouch-lv1\\reaper (read / write for this PC); in REAPER, Preferences > "
-                      "Control/OSC/web > XTouch-LV1: Device IP = this PC. Firewall: UDP 8000 in on the REAPER PC, "
-                      "UDP 9000 in on this PC. Disable the REAPER LV1 card here.")
+        self.connecter = QPushButton("Connect")
+        self.connecter.clicked.connect(self._connecter)
+        f4.addWidget(self.connecter, 4, 0)
+        self.connexion = QLabel("")
+        self.connexion.setWordWrap(True)
+        f4.addWidget(self.connexion, 4, 1)
+        aide = QLabel("On the REAPER PC first: SuperHub > REAPER LV1 > Settings > Set up (with this PC's address). "
+                      "Here, Connect fills the shared folder, opens UDP 9000 to the REAPER PC only, and lets Windows "
+                      "ask for that PC's account (tick « Remember my credentials »). Disable the REAPER LV1 card "
+                      "on this PC.")
         aide.setWordWrap(True)
         aide.setObjectName("role")
-        f4.addWidget(aide, 4, 0, 1, 2)
+        f4.addWidget(aide, 5, 0, 1, 2)
         v.addWidget(g4)
         self._reaper_vis()
         note = QLabel("These are XTouch-LV1 0.9.x start options; they are shown in the Program tab.")
@@ -548,8 +555,40 @@ class PageXTouch(QWidget):
             w.textChanged.connect(self._maj)
 
     def _reaper_vis(self, *_):
-        for w in (self.reaper_ip, self.pilote, self.dossier_reaper):
+        for w in (self.reaper_ip, self.pilote, self.dossier_reaper, self.connecter):
             w.setEnabled(self.reaper_loin.isChecked())
+
+    def _connecter(self):
+        """Dossier rempli d'après l'adresse, UDP 9000 ouvert au seul PC de REAPER, puis le partage ouvert dans
+        l'explorateur : Windows y demande le compte du PC de REAPER (Joseph tape le mot de passe lui-même)."""
+        from . import reaper_partage as RP
+        ip = self.reaper_ip.text().strip()
+        try:
+            RP.adresses(ip)
+        except ValueError:
+            ip = ""
+        if not ip:
+            self.connexion.setText("Enter the REAPER PC address (IP) first.")
+            return
+        if not self.dossier_reaper.text().strip():
+            self.dossier_reaper.setText(RP.chemin_partage(ip))
+        if not self.pilote.text().strip():
+            self.pilote.setPlaceholderText("its name in the LV1 inventory (often the REAPER PC's name)")
+        try:
+            RP.ouvrir_retour(ip)
+            pare_feu = "UDP 9000 open to %s only. " % ip
+        except (RuntimeError, ValueError, OSError) as ex:
+            pare_feu = "Firewall not set (%s). " % ex
+        dossier = self.dossier_reaper.text().strip()
+        if os.path.isdir(dossier):
+            self.connexion.setText(pare_feu + "Shared folder reached.")
+            return
+        try:
+            winproc.ouvrir(dossier)                    # Windows demande le compte, puis ouvre le dossier
+        except OSError as ex:
+            self.connexion.setText(pare_feu + "Shared folder not reached: %s" % ex)
+            return
+        self.connexion.setText(pare_feu + "Windows asks for the REAPER PC's account; then Connect again to check.")
 
     def _lire(self, args):
         drapeaux, valeurs, autres, i = set(), {}, [], 0
@@ -627,7 +666,7 @@ class PageXTouch(QWidget):
                 err.append("SoundGrid driver of the REAPER PC: empty (tracks would be routed to this PC's driver)")
             d = self.dossier_reaper.text().strip()
             if not d.startswith("\\\\") and not d.startswith("//"):
-                err.append("Shared folder of the REAPER PC: a network path like \\\\REAPER-PC\\lv1-reaper")
+                err.append("Shared folder of the REAPER PC: a network path like \\\\REAPER-PC\\REAPER-LV1")
         return err
 
     def appliquer(self, _reglages):
@@ -658,7 +697,7 @@ class PageGainRecall(QWidget):
     def _ouvrir(self):
         url = (self.mod.d.get("detect") or {}).get("http", "http://127.0.0.1:8032/api/state").split("/api/")[0] + "/"
         if self.mod.en_marche():
-            os.startfile(url)
+            winproc.ouvrir(url)
         else:
             self.etat.setText("Gain Recall isn't running: Start it first, then open its page.")
 
@@ -669,7 +708,129 @@ class PageGainRecall(QWidget):
         pass
 
 
-PAGES = {"superbridge": PageSuperBridge, "pxr": PagePxr, "xtouch": PageXTouch, "gainrecall": PageGainRecall}
+# ── REAPER LV1 : PC de REAPER pour une LV1 sur un autre PC (demande de Joseph du 2026-12-09) ───────────────────────
+class PageReaper(QWidget):
+    """« Set up » / « Remove » (superhub/reaper_partage.py) : partage du seul dossier d'échange, pare-feu limité au PC
+    de la LV1, renvoi OSC de REAPER. Agit tout de suite (SuperHub est administrateur) ; « Save » garde les adresses."""
+    titre = "REAPER LV1"
+
+    def __init__(self, mod):
+        super().__init__()
+        from . import config, reaper_partage as RP
+        self.mod, self.RP = mod, RP
+        v = QVBoxLayout(self)
+        g = QGroupBox("This PC records for an LV1 on another PC")
+        f = QGridLayout(g)
+        f.addWidget(QLabel("LV1 PC address(es)"), 0, 0)
+        self.ips = QLineEdit(config.charger().get("reaper_lv1_pc", ""))
+        self.ips.setPlaceholderText("e.g. 192.168.1.50, 100.64.0.10 (REAPER answers the first one)")
+        f.addWidget(self.ips, 0, 1)
+        b = QHBoxLayout()
+        mettre = QPushButton("Set up")
+        mettre.setObjectName("demarrer")
+        mettre.clicked.connect(self._mettre)
+        b.addWidget(mettre)
+        retirer = QPushButton("Remove")
+        retirer.clicked.connect(self._retirer)
+        b.addWidget(retirer)
+        b.addStretch(1)
+        f.addLayout(b, 1, 0, 1, 2)
+        # état bien visible, sous les boutons (Joseph, 2026-12-09 : « faut qu'il soit visible facilement, en vert »)
+        self.maintenant = QLabel("")
+        self.maintenant.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        aide = QLabel("Shares ONLY the exchange folder (never the scripts REAPER runs), with change rights for %s "
+                      "only; opens UDP 8000 and TCP 445 to the LV1 PC address(es) only; REAPER's OSC replies go to the "
+                      "first address. Close REAPER first." % RP.compte())
+        aide.setWordWrap(True)
+        aide.setObjectName("role")
+        f.addWidget(aide, 3, 0, 1, 2)
+        f.addWidget(self.maintenant, 2, 0, 1, 2)
+        self.etat = QLabel("")                         # compte rendu du dernier Set up / Remove (lignes courtes)
+        self.etat.setTextFormat(Qt.PlainText)          # chemins \\PC\partage affichés tels quels
+        self.etat.setTextInteractionFlags(Qt.TextSelectableByMouse)   # texte sélectionnable
+        f.addWidget(self.etat, 4, 0, 1, 2)
+        v.addWidget(g)
+        g2 = QGroupBox("To enter on the LV1 PC (SuperHub > XTouch-LV1 > REAPER LV1)")
+        f2 = QFormLayout(g2)
+        mes = RP.mes_adresses()
+        for k, val in (("REAPER PC address", " or ".join(mes) or "?"),
+                       ("SoundGrid driver of that PC", "its name in the LV1 inventory (often %s)" % RP.socket.gethostname()),
+                       ("Shared folder", " or ".join(r"\\%s\%s" % (ip, RP.PARTAGE) for ip in mes) or "?"),
+                       ("Windows account", RP.compte())):
+            l = QLabel(val)
+            l.setWordWrap(True)
+            l.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            f2.addRow(k, l)
+        v.addWidget(g2)
+        v.addStretch(1)
+        self._montrer()
+
+    def _montrer(self, lignes=None):
+        try:
+            e = self.RP.etat()
+        except OSError as ex:
+            e = None
+            txt, couleur = "?  State unknown (%s)" % ex, "#e0a030"
+        if e is not None:
+            loin = bool(e["osc"]) and e["osc"] not in ("127.0.0.1", "localhost")
+            if e["partage"] and e["regles"] and loin:
+                txt, couleur = "✔  SET UP — REAPER answers %s" % e["osc"], "#3ecf6a"
+            elif e["partage"] or e["regles"] or loin:
+                txt, couleur = "⚠  PARTLY SET UP — share %s, firewall %s, REAPER answers %s: Set up again" % (
+                    "ON" if e["partage"] else "OFF", "ON" if e["regles"] else "OFF", e["osc"] or "?"), "#e0a030"
+            else:
+                txt, couleur = "Not set up (REAPER records for this PC only)", "#9aa0a6"
+        self.maintenant.setText(txt)
+        self.maintenant.setStyleSheet("color: %s; font-weight: bold; font-size: 11pt;" % couleur)
+        self.etat.setText("\n".join(lignes or []))
+        self.etat.setVisible(bool(lignes))
+        if self.window() is not self:
+            self.window().adjustSize()
+
+    def _reaper_ouvert(self):
+        if self.mod.en_marche():
+            QMessageBox.warning(self, "REAPER LV1", "Close REAPER first: it rewrites its settings when it quits.")
+            return True
+        return False
+
+    def _mettre(self):
+        try:
+            ips = self.RP.adresses(self.ips.text())
+        except ValueError as ex:
+            QMessageBox.warning(self, "REAPER LV1", "Not an IPv4 address: %s" % ex)
+            return
+        if not ips:
+            QMessageBox.warning(self, "REAPER LV1", "Enter the address of the LV1 PC.")
+            return
+        if self._reaper_ouvert():
+            return
+        try:
+            self._montrer(self.RP.mettre_en_place(ips))
+        except (RuntimeError, OSError) as ex:
+            QMessageBox.critical(self, "REAPER LV1", str(ex))
+            self._montrer()
+
+    def _retirer(self):
+        if self._reaper_ouvert():
+            return
+        if QMessageBox.question(self, "REAPER LV1", "Remove the share and the firewall rules, and send REAPER's OSC "
+                                "replies back to this PC?") != QMessageBox.Yes:
+            return
+        self._montrer(self.RP.retirer())
+
+    def valider(self):
+        try:
+            self.RP.adresses(self.ips.text())
+        except ValueError as ex:
+            return ["LV1 PC address: « %s »" % ex]
+        return []
+
+    def appliquer(self, reglages):
+        reglages["reaper_lv1_pc"] = self.ips.text().strip()
+
+
+PAGES = {"superbridge": PageSuperBridge, "pxr": PagePxr, "xtouch": PageXTouch, "gainrecall": PageGainRecall,
+         "reaper": PageReaper}
 
 
 # ── la fenêtre ────────────────────────────────────────────────────────────────────────────────────────────────────

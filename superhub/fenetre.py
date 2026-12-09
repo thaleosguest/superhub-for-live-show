@@ -164,7 +164,7 @@ class Carte(QFrame):
     def _journal(self):
         f = M.journal_recent(self.mod.d)
         if f:
-            os.startfile(f)
+            winproc.ouvrir(f)
         else:
             self.fen.notifier("No log file yet for %s." % self.mod.d["nom"])
 

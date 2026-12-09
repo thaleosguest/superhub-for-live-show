@@ -158,5 +158,21 @@ check("installé : super bridge exe", inst["superbridge"]["cmd"] == [r"C:\SH\mod
       and inst["superbridge"]["journal"] == [r"C:\SH\modules\superbridge\journaux\*.txt"])
 check("installé : REAPER inchangé", inst["reaper"]["cmd"][0].endswith(r"REAPER LV1\reaper.exe"))
 
+# 11. programmes lancés par le hub compilé : PATH sans ses dossiers, variables de PyInstaller retirées (2026-12-09)
+from superhub import winproc  # noqa: E402
+sys._MEIPASS = r"C:\SH\_internal"
+try:
+    e = winproc.env_propre({"PATH": r"C:\SH\_internal;C:\SH\_internal\PySide6;C:\Windows;C:\SH\_internal2",
+                            "_PYI_APPLICATION_HOME_DIR": r"C:\SH\_internal", "_MEIPASS2": "x", "AUTRE": "1",
+                            "QT_PLUGIN_PATH": r"C:\SH\_internal\PySide6\plugins", "QML2_IMPORT_PATH": r"D:\qml"})
+finally:
+    del sys._MEIPASS
+check("env propre : PATH sans le hub", e["PATH"] == r"C:\Windows;C:\SH\_internal2")
+check("env propre : variables PyInstaller retirées", "_PYI_APPLICATION_HOME_DIR" not in e and "_MEIPASS2" not in e
+      and e["AUTRE"] == "1")
+check("env propre : Qt du hub retiré, autre Qt gardé", "QT_PLUGIN_PATH" not in e and e["QML2_IMPORT_PATH"] == r"D:\qml")
+with winproc.sans_dll_hub():                              # hors exe compilé : sans effet, sans erreur
+    pass
+
 print("OK" if ok else "ÉCHEC : " + ", ".join(pourquoi))
 sys.exit(0 if ok else 1)

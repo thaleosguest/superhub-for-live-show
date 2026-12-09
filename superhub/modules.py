@@ -239,7 +239,7 @@ def action_hub(d, nom, log=print):
     """Actions faites par le hub pour un module sans contrat (Gain Recall : sa page, son float par /api/show)."""
     base = (d.get("detect") or {}).get("http", "").split("/api/")[0]
     if nom == "page" and base:
-        os.startfile(base + "/")
+        winproc.ouvrir(base + "/")
     elif nom == "float" and base:
         try:
             req = urllib.request.Request(base + "/api/show", data=b"{}", method="POST",
@@ -334,7 +334,7 @@ class Module:
         return self.recepteur.dernier(self.id)
 
     def environnement(self):
-        env = dict(os.environ)
+        env = winproc.env_propre()
         if self.recepteur is not None:
             env["SUPERHUB_ETAT"] = self.recepteur.adresse
             env["SUPERHUB_ID"] = self.id
@@ -355,8 +355,9 @@ class Module:
             return False
         cmd = [exe] + list(c.get("args") or [])
         try:                                               # détachée (DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
-            subprocess.Popen(cmd, cwd=os.path.dirname(exe), close_fds=True,
-                             creationflags=(0x00000008 | 0x00000200) if winproc.WIN else 0)
+            with winproc.sans_dll_hub():                   # sinon elle garde les DLL du hub (installeur bloqué)
+                subprocess.Popen(cmd, cwd=os.path.dirname(exe), close_fds=True, env=winproc.env_propre(),
+                                 creationflags=(0x00000008 | 0x00000200) if winproc.WIN else 0)
         except OSError as e:
             self.log("%s : %s pas lancé (%s)." % (self.d["nom"], c.get("nom", exe), e))
             return False
@@ -373,10 +374,11 @@ class Module:
             try:
                 os.makedirs(self.dossier_sorties, exist_ok=True)
                 f = open(sortie, "w", encoding="utf-8", errors="replace")
-                self.proc = subprocess.Popen(self.d["cmd"], cwd=self.d.get("cwd") or None, stdout=f,
-                                             env=self.environnement(),
-                                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                             creationflags=winproc.CREATE_NO_WINDOW if winproc.WIN else 0)
+                with winproc.sans_dll_hub():
+                    self.proc = subprocess.Popen(self.d["cmd"], cwd=self.d.get("cwd") or None, stdout=f,
+                                                 env=self.environnement(),
+                                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                                 creationflags=winproc.CREATE_NO_WINDOW if winproc.WIN else 0)
                 f.close()
             except OSError as e:
                 self.proc = None
