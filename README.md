@@ -8,12 +8,12 @@ Un seul programme pour lancer, arrêter, surveiller et régler les logiciels d'u
 | **X32 Gain Recall** 3.2.1 | gains et 48 V des préamplis X32 sur la LV1 (float, scènes, tablette) |
 | **REAPER LV1** | enregistrement / lecture (celui installé par Total Control for LV1) |
 | **XTouch-LV1** 0.9.3 | X-Touch + Extender comme surface de la LV1 |
-| **Super Bridge** 0.3.9 | la X-Touch bascule LV1 ↔ lumières QLC+ (SHIFT + DISPLAY), resync (SHIFT + SMPTE/BEATS) |
+| **Super Bridge** 0.4.0 | la X-Touch bascule LV1 ↔ lumières QLC+ (SHIFT + DISPLAY), resync (SHIFT + SMPTE/BEATS) ; X-Touch en réseau ou en USB |
 | **Push → Arena** (pxr) 0.2.3 | Push 2 : clips et effets de Resolume Arena |
 
 ## Installation
 
-`SuperHub_Setup_0.1.5.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
+`SuperHub_Setup_0.1.6.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
 raccourci « SuperHub for Live Show ». Il rebranche REAPER LV1 sur le XTouch-LV1 de SuperHub (noms des pistes,
 scènes ; REAPER LV1 fermé pendant l'installation). Il peut copier les réglages de XTouch-LV1 (calibration des faders…) et du
 super bridge déjà présents ; rien n'est écrasé. Désinstallation : Paramètres Windows › Applications.

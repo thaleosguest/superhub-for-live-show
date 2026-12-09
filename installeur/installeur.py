@@ -30,7 +30,7 @@ import sys
 import threading
 
 APP = "SuperHub for Live Show"
-VERSION = "0.1.5"
+VERSION = "0.1.6"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
@@ -162,11 +162,23 @@ def hub_tourne():
     return ctypes.get_last_error() == 5                    # accès refusé : il tourne (en admin)
 
 
-def exes_occupes(cible):
-    """Exes du dossier installé encore lancés (modules lancés par le hub ou à la main)."""
+def noms_exes(src):
+    """Noms (sans .exe) des programmes de SuperHub : SuperHub, XTouch-LV1, SuperBridge…"""
+    noms = set()
+    for _r, _d, fichiers in os.walk(src):
+        noms.update(os.path.splitext(f)[0] for f in fichiers if f.lower().endswith(".exe"))
+    return noms
+
+
+def exes_occupes(cible, noms=()):
+    """Exes du dossier installé encore lancés (modules lancés par le hub ou à la main). Un module lancé en
+    administrateur par le hub n'a pas de chemin lisible d'ici : reconnu par son nom (0.1.6 : XTouch-LV1 resté ouvert
+    après « Quit » du hub, copie arrêtée net sur ses fichiers verrouillés, le 2026-12-08)."""
+    liste = ",".join("'%s'" % n.replace("'", "''") for n in sorted(noms)) or "''"
     r = subprocess.run(["powershell", "-NoProfile", "-Command",
-                        "Get-Process | Where-Object { $_.Path -like '%s\\*' } | ForEach-Object { $_.Name }"
-                        % cible.replace("'", "''")], capture_output=True, text=True, creationflags=NO_WINDOW)
+                        "Get-Process | Where-Object { $_.Path -like '%s\\*' -or (-not $_.Path -and @(%s) -contains "
+                        "$_.Name) } | ForEach-Object { $_.Name }" % (cible.replace("'", "''"), liste)],
+                       capture_output=True, text=True, creationflags=NO_WINDOW)
     return sorted(set(r.stdout.split()))
 
 
@@ -210,13 +222,13 @@ def installer(cible=CIBLE, bureau=True, copier_xtouch=True, copier_sb=True, jour
     Windows (faux pour un essai dans un autre dossier)."""
     if hub_tourne():
         return "SuperHub is running: quit it first (icon near the clock → Quit SuperHub)."
-    occ = exes_occupes(cible) if os.path.isdir(cible) else []
-    if occ:
-        return "These programs from SuperHub are still running: %s.\nStop them in SuperHub, quit it, " \
-               "then install again." % ", ".join(occ)
     src = contenu()
     if not os.path.isdir(src):
         return "Setup content missing (%s)." % src
+    occ = exes_occupes(cible, noms_exes(src) - {"SuperHub"}) if os.path.isdir(cible) else []
+    if occ:
+        return "These programs from SuperHub are still running: %s.\nStop them in SuperHub, quit it, " \
+               "then install again (or end them in the Task Manager)." % ", ".join(occ)
     xt = os.path.join(cible, "modules", "xtouch-lv1")
     lien = systeme and a_rebrancher(REAPER_LV1, os.path.join(xt, "reaper"))
     if lien and reaper_ouvert(REAPER_LV1):
@@ -257,7 +269,7 @@ def desinstaller(cible=None, journal=print):
     cible = cible or os.path.dirname(sys.executable)
     if hub_tourne():
         return "SuperHub is running: quit it first."
-    occ = exes_occupes(cible)
+    occ = exes_occupes(cible, noms_exes(os.path.join(cible, "modules")))
     if occ:
         return "Still running: %s. Stop them and quit SuperHub first." % ", ".join(occ)
     tc = os.path.join(XTOUCH_TC, "reaper")                # REAPER LV1 rendu à XTouch-LV1 de Total Control
@@ -301,7 +313,7 @@ def fenetre(mode):
         root.destroy()
         return
     ttk.Label(f, text="Installs SuperHub and its modules (X32 Gain Recall 3.2.1, XTouch-LV1 0.9.3,\n"
-                      "Super Bridge 0.3.9, Push → Arena 0.2.3) in:\n%s\n\n"
+                      "Super Bridge 0.4.0, Push → Arena 0.2.3) in:\n%s\n\n"
                       "REAPER LV1 (if installed) is connected to SuperHub's XTouch-LV1\n"
                       "(track names and scenes sync); close REAPER LV1 before installing." % CIBLE
               ).grid(sticky="w", pady=(6, 8))
@@ -322,8 +334,12 @@ def fenetre(mode):
         bouton.config(state="disabled")
 
         def travail():
-            err = installer(bureau=v_bureau.get(), copier_xtouch=v_xt.get(), copier_sb=v_sb.get(),
-                            journal=lambda t: root.after(0, etat.config, {"text": t}))
+            try:
+                err = installer(bureau=v_bureau.get(), copier_xtouch=v_xt.get(), copier_sb=v_sb.get(),
+                                journal=lambda t: root.after(0, etat.config, {"text": t}))
+            except Exception as e:                        # noqa: BLE001 — jamais un bouton qui « ne fait rien »
+                err = ("Setup stopped: %s\nQuit SuperHub and its modules (Task Manager if needed), "
+                       "then install again." % e)
             root.after(0, fin, err)
         threading.Thread(target=travail, daemon=True).start()
 

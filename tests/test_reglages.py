@@ -78,6 +78,31 @@ if os.path.isdir(os.path.join(SB, "sb")):
     check("sb : fenêtre devant", fd == {"actif": False, "lv1": "eMotion LV1.exe", "lumiere": "autre.exe"})
     ip.setText("10.0.0.300")
     check("sb : IP refusée", any("10.0.0.300" in e for e in page.valider()))
+    if page.liaisons:                                    # super bridge 0.4.0 et plus : réseau ou USB par surface
+        page.liaisons[1].setCurrentIndex(1)
+        check("sb : USB -> IP / port grisés, IP plus vérifiée", not ip.isEnabled() and not port.isEnabled()
+              and page.valider() == [] and "USB" in page.ch["dev1"][3].text())
+        page.appliquer(reg)
+        ext = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))["xtouch"]["devices"][1]
+        check("sb : USB écrit", ext["liaison"] == "usb" and ext["usb_port"] == "" and ext["ip"] == "10.0.0.300")
+        page2 = PageSuperBridge(M.Module(d, tmp, print))
+        check("sb : USB relu", page2.liaisons[1].currentData() == "usb" and page2.liaisons[0].currentData() == "reseau"
+              and not page2.ch["dev1"][1].isEnabled())
+        page.liaisons[1].setCurrentIndex(0)
+        check("sb : retour réseau -> IP revérifiée", any("10.0.0.300" in e for e in page.valider()))
+    # super bridge d'avant la 0.4.0 (sans « liaison ») : pas de colonne Connection, rien d'ajouté
+    vieux = os.path.join(tmp, "sb_vieux")
+    shutil.copytree(os.path.join(dossier, "sb"), os.path.join(vieux, "sb"))
+    cp = os.path.join(vieux, "sb", "config.py")
+    t = open(cp, encoding="utf-8").read()
+    t = t.replace(',\n             "liaison": "reseau", "usb_port": ""}', "}")
+    open(cp, "w", encoding="utf-8").write(t)
+    pv = PageSuperBridge(M.Module(dict(d, cwd=vieux), tmp, print))
+    pv.ch["dev0"][2].setValue(5012)
+    pv.appliquer(reg)
+    vd = json.load(open(os.path.join(vieux, "superbridge.json"), encoding="utf-8"))["xtouch"]["devices"]
+    check("sb 0.3.x : pas de colonne Connection, pas de clé liaison", '"usb_port": ""}' not in t and not pv.liaisons
+          and all("liaison" not in x for x in vd))
 else:
     print("(super bridge absent : partie 3 sautée)")
 

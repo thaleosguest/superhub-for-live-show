@@ -127,13 +127,17 @@ class PageSuperBridge(QWidget):
             return
         self.cartes = self.K["lister"]()
         self.ch = {}
+        self.liaisons = {}                                 # super bridge 0.4.0 et plus : réseau ou USB par surface
+        usb = "liaison" in (self.C["DEFAUT"]["xtouch"]["devices"] or [{}])[0]
 
-        g = QGroupBox("X-Touch (Mackie Control, RTP-MIDI over Ethernet)")
+        g = QGroupBox("X-Touch (Mackie Control, RTP-MIDI over Ethernet%s)" % (" or USB on this PC" if usb else ""))
         gl = QGridLayout(g)
-        for col, t in enumerate(("On", "Device", "IP address", "Port", "Route")):
+        cols = ("On", "Device") + (("Connection",) if usb else ()) + ("IP address", "Port", "Route")
+        for col, t in enumerate(cols):
             lab = QLabel(t)
             lab.setObjectName("role")
             gl.addWidget(lab, 0, col)
+        c = 3 if usb else 2                                # colonne de l'adresse IP
         for i, d in enumerate(self.cfg["xtouch"]["devices"]):
             on = QCheckBox()
             on.setChecked(bool(d["actif"]))
@@ -141,14 +145,25 @@ class PageSuperBridge(QWidget):
             ip.textChanged.connect(self._routes)
             port = QSpinBox()
             port.setRange(1, 65535)
-            port.setValue(int(d["port"]))
+            try:
+                port.setValue(int(d["port"]))
+            except (TypeError, ValueError):
+                port.setValue(5004)
             route = QLabel()
             route.setObjectName("role")
             gl.addWidget(on, i + 1, 0)
             gl.addWidget(QLabel("X-Touch" if d["kind"] == "main" else "X-Touch Extender"), i + 1, 1)
-            gl.addWidget(ip, i + 1, 2)
-            gl.addWidget(port, i + 1, 3)
-            gl.addWidget(route, i + 1, 4)
+            if usb:
+                li = QComboBox()
+                li.addItem("Network", "reseau")
+                li.addItem("USB", "usb")
+                li.setCurrentIndex(1 if d.get("liaison") == "usb" else 0)
+                li.currentIndexChanged.connect(self._routes)
+                gl.addWidget(li, i + 1, 2)
+                self.liaisons[i] = li
+            gl.addWidget(ip, i + 1, c)
+            gl.addWidget(port, i + 1, c + 1)
+            gl.addWidget(route, i + 1, c + 2)
             self.ch["dev%d" % i] = (on, ip, port, route)
         r = len(self.cfg["xtouch"]["devices"]) + 1
         gl.addWidget(QLabel("Network card"), r, 1)
@@ -163,10 +178,10 @@ class PageSuperBridge(QWidget):
             i = self.carte.count() - 1
         self.carte.setCurrentIndex(max(i, 0))
         self.carte.currentIndexChanged.connect(self._routes)
-        gl.addWidget(self.carte, r, 2, 1, 3)
+        gl.addWidget(self.carte, r, 2, 1, len(cols) - 2)
         self.ext_gauche = QCheckBox("Extender on the left")
         self.ext_gauche.setChecked(bool(self.cfg["xtouch"]["ext_a_gauche"]))
-        gl.addWidget(self.ext_gauche, r + 1, 2, 1, 3)
+        gl.addWidget(self.ext_gauche, r + 1, 2, 1, len(cols) - 2)
         gl.addWidget(QLabel("Start in"), r + 2, 1)
         self.depart = QComboBox()
         self.depart.addItem("Lights", "lumiere")
@@ -226,8 +241,15 @@ class PageSuperBridge(QWidget):
 
     def _routes(self):
         bind = self.K["ip_de"](self.carte.currentData(), self.cartes)
-        for cle, (_on, ip, _port, route) in ((k, w) for k, w in self.ch.items() if k.startswith("dev")):
-            if bind is None:
+        for cle, (_on, ip, port, route) in ((k, w) for k, w in self.ch.items() if k.startswith("dev")):
+            i = int(cle[3:])
+            usb = i in self.liaisons and self.liaisons[i].currentData() == "usb"
+            ip.setEnabled(not usb)
+            port.setEnabled(not usb)
+            if usb:
+                nom = self.cfg["xtouch"]["devices"][i].get("usb_port", "")
+                route.setText(("USB port « %s »" % nom) if nom else "USB port found automatically")
+            elif bind is None:
                 route.setText("card absent")
             elif bind:
                 route.setText("from %s" % bind)
@@ -240,6 +262,9 @@ class PageSuperBridge(QWidget):
         for i, d in enumerate(cfg["xtouch"]["devices"]):
             on, ip, port, _ = self.ch["dev%d" % i]
             d["actif"], d["ip"], d["port"] = on.isChecked(), ip.text().strip(), port.value()
+            if i in self.liaisons:
+                d["liaison"] = self.liaisons[i].currentData()
+                d.setdefault("usb_port", "")
         cfg["xtouch"]["carte"] = self.carte.currentData()
         cfg["xtouch"]["ext_a_gauche"] = self.ext_gauche.isChecked()
         cfg["mode_depart"] = self.depart.currentData()
