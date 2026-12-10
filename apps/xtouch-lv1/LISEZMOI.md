@@ -4,30 +4,22 @@ Deux tests indépendants, Python 3 standard (rien à installer), à lancer sur l
 Les deux écrivent un rapport `.json` dans ce dossier : c'est ce fichier qu'il faut m'envoyer.
 
 
-## Installation : Total Control for LV1 (V0.1, plug and play)
+## Installation : avec SuperHub (depuis 2026-12-10)
 
-**`Total_Control_LV1_Install.exe`** installe, au choix (cases à cocher) :
-- **XTouch-LV1** v0.1 : le pont X-Touch + Extender <-> LV1 ;
-- **REAPER LV1** : un REAPER 7.82 **portable à part** (ton REAPER habituel n'est pas touché), téléchargé sur reaper.fm
-  pendant l'installation (installeur officiel Cockos vérifié : empreinte + signature), réglé façon Tracks Live :
-  transport en haut, barre de vumètres, règle en minutes:secondes, table de mixage et master cachés, scènes <->
-  marqueurs, synchro des pistes, surface OSC du transport, pas de plugins (tout passe par la LV1), carte son reprise de
-  ton REAPER, projets dans `Documents\REAPER LV1 Projects` (jamais effacés). Raccourci à icône rouge. **XTouch-LV1 le
-  lance tout seul** (sauf `--sans-reaper-lv1`), ainsi que X/M32 Gain Recall s'il le trouve (installé par le pack, dans
-  `%LOCALAPPDATA%\Programs`, à côté de XTouch-LV1 ou via « Lancer avec Windows » ; sauf `--sans-gain-recall`). Il a besoin de XTouch-LV1 (le cocher coche XTouch-LV1). REAPER est un
-  logiciel Cockos : essai 60 jours, puis licence REAPER (Help > About REAPER pour entrer sa clé) ;
-- **X32 Gain Recall** v3.1.0 (release GitHub).
+X-Touch – LV1 s'installe avec **SuperHub for LV1/QLC+/ARENA** (`SuperHub_Setup_<version>.exe`, à la racine du dépôt :
+`py build.py`), qui remplace l'ancien installeur **Total Control for LV1** : une case par app (X32 Gain Recall,
+VSC – REAPER, X-Touch – LV1, X-Touch – QLC+, Push – Arena). L'installeur de SuperHub :
+- copie les réglages de XTouch-LV1 installé par Total Control (calibration des faders, écran…), puis peut retirer
+  Total Control (réglages, scènes de Gain Recall et dossier REAPER LV1 gardés) ;
+- **VSC – REAPER** (ex REAPER LV1) : REAPER portable dans `SuperHub\modules\vsc-reaper`, copié du REAPER LV1 de Total
+  Control s'il existe (réglages, boutons, licence), sinon téléchargé sur reaper.fm (installeur officiel Cockos vérifié :
+  empreinte + signature) et réglé façon Tracks Live (scripts LV1 de `reaper\` déclarés, scènes + barre de vumètres au
+  démarrage, surface OSC 8000/9000, pas de plugins, carte son reprise du REAPER habituel). REAPER est un logiciel
+  Cockos : essai 60 jours, puis licence REAPER ;
+- X32 Gain Recall : règle de pare-feu de la tablette TouchOSC (UDP 9300, réseaux privés) et modèle TouchOSC.
 
-Fermer REAPER (et les programmes à mettre à jour), double-clic, cocher, choisir le dossier si besoin (**Browse…** ;
-défaut `%LOCALAPPDATA%\Programs`), lire les étapes affichées, **Install**.
-- XTouch-LV1 : une réinstallation garde la calibration des faders, le réglage de l'écran et les journaux ; les réglages
-  posés à côté de l'installeur (ou dans `dist\XTouch-LV1`) sont repris s'il n'en a pas.
-- REAPER LV1 : scripts déclarés (anciens chemins remplacés), scènes + barre de vumètres lancées au démarrage de REAPER,
-  surface OSC 8000/9000 ajoutée si elle manque.
-- X32 Gain Recall : ses scènes et réglages restent dans `%APPDATA%\X32 Gain Recall` (jamais touchés). Si « Lancer avec
-  Windows » était coché avec une autre copie de l'exe, le recocher dans l'appli.
-- Raccourcis : Bureau (un par programme) et menu Démarrer > **Total Control for LV1** (programmes, modes d'emploi, désinstalleur).
-- **Désinstaller** : menu Démarrer > Total Control for LV1 > Uninstall Total Control for LV1 (cases à cocher aussi).
+Dans SuperHub, X-Touch – LV1 est lancé par le hub (avec `--sans-gain-recall --sans-reaper-lv1` : le hub lance aussi
+Gain Recall et VSC – REAPER).
 
 **Lancer XTouch-LV1** : raccourci XTouch-LV1. Windows demande les droits administrateur (pour que la LV1 suive BANK et
 la sélection). Pas de fenêtre noire : icône près de l'horloge (clic droit > Quitter XTouch-LV1 ; messages dans `xtouch_console.txt`) ;
@@ -39,10 +31,6 @@ Mackie de System Inventory.
 Options : sans argument = `--clic-lv1 --attendre` ; les options de `xtouch_lv1_display.py` restent possibles dans un
 raccourci (ex. `XTouch-LV1.exe --clic-lv1 --attendre --pilote TracksLive-FL`). Réglage du rappel de pistes : bouton
 ADJUST à l'écran, ou `XTouch-LV1.exe --overlay --reglage`.
-
-**Fabriquer l'installeur** (développement) : `py build.py` -> `dist\Total_Control_LV1_Install.exe` (PyInstaller + PySide6 ;
-Gain Recall = release GitHub v3.1.0, téléchargée une fois dans `build\gainrecall`, empreinte vérifiée ;
-`--gain-recall CHEMIN.exe` = un exe local ; `--sans-gain-recall`).
 
 ## Test 1 : la LV1 donne-t-elle les couleurs et les vumètres ?
 

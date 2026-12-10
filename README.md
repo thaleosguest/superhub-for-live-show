@@ -6,7 +6,7 @@ Un seul programme pour lancer, arrêter, surveiller et régler les logiciels d'u
 | App | Rôle |
 |---|---|
 | **X32 Gain Recall** 3.3.0-a6 | gains et 48 V des préamplis X32 sur la LV1 (float, scènes, tablette) |
-| **VSC – REAPER** | virtual soundcheck, enregistrement / lecture avec la LV1 (le REAPER installé par Total Control for LV1) |
+| **VSC – REAPER** | virtual soundcheck, enregistrement / lecture avec la LV1 (REAPER portable installé par SuperHub : téléchargé sur reaper.fm, ou copie du REAPER LV1 de Total Control) |
 | **X-Touch – LV1** 0.9.4 | X-Touch + Extender comme surface de la LV1 ; virtual soundcheck avec VSC – REAPER (bouton VSC, A / B suivi) |
 | **X-Touch – QLC+** 0.1.0 | X-Touch + Extender comme console lumière QLC+ (executors, cue list) |
 | **Push – Arena** 0.2.3 | Push 2 : clips et effets de Resolume Arena |
@@ -17,10 +17,19 @@ Chaque X-Touch en réseau ou en USB (onglet **X-Touch** des réglages des deux a
 
 ## Installation
 
-`SuperHub_Setup_<version>.exe` (release GitHub) installe tout dans `%LOCALAPPDATA%\Programs\SuperHub`, avec un
-raccourci « SuperHub for LV1-QLC+-ARENA ». Il rebranche VSC – REAPER sur le X-Touch – LV1 de SuperHub (noms des
-pistes, scènes ; REAPER fermé pendant l'installation). Il peut copier les réglages de X-Touch – LV1 (calibration des
-faders…) et de la X-Touch déjà présents ; rien n'est écrasé. Désinstallation : Paramètres Windows › Applications.
+`SuperHub_Setup_<version>.exe` (release GitHub) est le SEUL installeur : il installe SuperHub et les apps cochées
+(X32 Gain Recall, VSC – REAPER, X-Touch – LV1, X-Touch – QLC+, Push – Arena ; Switch vient avec les apps X-Touch) dans
+`%LOCALAPPDATA%\Programs\SuperHub`, avec un raccourci « SuperHub for LV1-QLC+-ARENA ». SuperHub ne montre que les
+apps installées.
+- VSC – REAPER : REAPER portable dans `modules\vsc-reaper` ; copie du REAPER LV1 de Total Control s'il existe
+  (réglages, boutons, licence), sinon REAPER téléchargé sur reaper.fm (empreinte et signature Cockos vérifiées) et
+  réglé façon Tracks Live. Il est branché sur les scripts LV1 de X-Touch – LV1 (noms des pistes, scènes ; REAPER
+  fermé pendant l'installation). REAPER est un logiciel Cockos : essai 60 jours, puis licence REAPER.
+- X32 Gain Recall : règle de pare-feu de la tablette TouchOSC (demande Windows), modèle TouchOSC (menu Démarrer).
+- Anciennes installations (Total Control for LV1, Push X-Touch Resolume installé seul) : retirées si on le veut,
+  après copie des réglages ; leurs réglages restent. Rien n'est écrasé.
+
+Désinstallation : Paramètres Windows › Applications (réglages dans AppData et projets REAPER gardés).
 
 SuperHub demande les droits administrateur à chaque lancement (X-Touch – LV1 et Gain Recall cliquent dans la LV1).
 

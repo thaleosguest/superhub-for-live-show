@@ -57,4 +57,7 @@ def ensure_user_config() -> list[str]:
         if not dst.exists() and src.exists():
             shutil.copy2(src, dst)
             created.append(name)
+    hosts = user_dir() / "recent_hosts.json"                # adresses récentes d'Arena (étape 5 du 2026-12-10)
+    if not hosts.exists() and (ancien / hosts.name).exists():
+        shutil.copy2(ancien / hosts.name, hosts)
     return created

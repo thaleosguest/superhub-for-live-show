@@ -131,6 +131,13 @@ def gainrecall(src):
     for f in ("MODE_EMPLOI.md",):
         if os.path.exists(os.path.join(src, f)):
             shutil.copy2(os.path.join(src, f), os.path.join(OUT, "gain-recall", f))
+    # modèle de la tablette TouchOSC (étape 5 : comme la release de Gain Recall et Total Control ; raccourci de
+    # l'installeur « TouchOSC template (X32 Gain Recall) »)
+    tosc = os.path.join(OUT, "gain-recall", "TouchOSC", "XM32_Gain_Recall_LV1.tosc")
+    os.makedirs(os.path.dirname(tosc), exist_ok=True)
+    r = subprocess.run([sys.executable, "-m", "touchosc.build_tosc", tosc], cwd=src)
+    if r.returncode or not os.path.exists(tosc):
+        raise SystemExit("ÉCHEC du modèle TouchOSC de Gain Recall (code %d)" % r.returncode)
 
 
 def pusharena(src):

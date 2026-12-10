@@ -201,7 +201,23 @@ check("migration : une fois", not M.migrer(vieux))
 check("installé : X-Touch – QLC+ exe",
       inst["xtouch-qlcplus"]["cmd"] == [r"C:\SH\modules\xtouch-qlcplus\XTouch-QLCplus.exe"]
       and inst["xtouch-qlcplus"]["cwd"] == r"C:\SH\modules\xtouch-qlcplus")
-check("installé : REAPER inchangé", inst["reaper"]["cmd"][0].endswith(r"REAPER LV1\reaper.exe"))
+check("installé : sans VSC – REAPER de SuperHub, celui de Total Control",
+      inst["reaper"]["cmd"][0].endswith(r"REAPER LV1\reaper.exe"))
+check("installé : apps absentes du disque marquées", inst["switch"]["absent"] and inst["gainrecall"]["absent"])
+
+# 10 bis. étape 5 : VSC – REAPER dans modules\vsc-reaper ; apps pas installées sans carte
+with tempfile.TemporaryDirectory() as racine:
+    for rel in (r"vsc-reaper\reaper.exe", r"gain-recall\XM32_Gain_Recall_LV1.exe", r"switch\Switch.exe"):
+        p = os.path.join(racine, "modules", rel)
+        os.makedirs(os.path.dirname(p))
+        open(p, "w").close()
+    inst = {d["id"]: d for d in M.defauts_installes(racine)}
+    check("étape 5 : VSC – REAPER de SuperHub", inst["reaper"]["cmd"] == [os.path.join(racine, "modules", "vsc-reaper",
+                                                                                         "reaper.exe")]
+          and not inst["reaper"]["absent"] and inst["reaper"]["cwd"] == os.path.join(racine, "modules", "vsc-reaper"))
+    garde = [d["id"] for d in M.installes(list(inst.values()))]
+    check("étape 5 : seulement les apps installées", garde == ["gainrecall", "reaper", "switch"])
+check("étape 5 : hors installation, toutes les apps", M.installes(M.definitions()) == M.definitions())
 
 # 11. programmes lancés par le hub compilé : PATH sans ses dossiers, variables de PyInstaller retirées (2026-12-09)
 from superhub import winproc  # noqa: E402

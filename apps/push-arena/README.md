@@ -158,7 +158,7 @@ src/pxr/
   drivers/push2_display.py  écran du Push 2 (USB)
   drivers/mcu.py            Mackie Control (X-Touch, Extender)
 spikes/             scripts de découverte de la phase 0 et leur compte rendu
-packaging/          compilation (build.py) et installateur (installer.py)
+packaging/          compilation (build.py) du dossier de programme repris par SuperHub (installeur séparé retiré le 2026-12-10)
 ```
 
 ## Points ouverts

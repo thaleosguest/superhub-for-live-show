@@ -49,7 +49,7 @@ réglages sur la tranche LV1 concernée.
 
 ## Démarrage rapide (PC de la LV1)
 
-1. Télécharger **`XM32_Gain_Recall_LV1.exe`** (onglet *Releases*) et le lancer.
+1. Installer **SuperHub for LV1/QLC+/ARENA** (case X32 Gain Recall cochée, depuis 2026-12-10) et lancer Gain Recall depuis SuperHub.
 2. Premier lancement : **SmartScreen** (« Windows a protégé votre ordinateur », exe non signé) →
    *Informations complémentaires* → *Exécuter quand même* ; **pare-feu** : autoriser les réseaux **privés**.
 3. C'est tout : l'appli trouve la console, ouvre le float calé sur la LV1, ouvre la page web réduite dans la
@@ -118,7 +118,7 @@ niveau mesuré, pas le détecteur de clip de la console.
 
 1. `APP_VERSION` dans `x32_gain_recall.py` et section dans `CHANGELOG.md`.
 2. Fusionner dans `main`, tag annoté `vX.Y.Z` (= `APP_VERSION`), `git push origin vX.Y.Z`.
-3. GitHub Actions compile l'exe (sans console), le teste et publie la release avec son `.sha256`.
+3. Depuis 2026-12-10, Gain Recall est compilé avec SuperHub (`py build.py` à la racine du dépôt SuperHub ; modèle TouchOSC compris) et publié dans sa release.
 
 ## Limites
 

@@ -16,12 +16,25 @@ import os
 import re
 import socket
 import subprocess
+import sys
 
 from . import winproc
 
 PARTAGE = "REAPER-LV1"
 REGLE_OSC, REGLE_PARTAGE = "SuperHub REAPER LV1 (OSC 8000)", "SuperHub REAPER LV1 (share 445)"
-REAPER_LV1 = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "REAPER LV1")
+ANCIEN_REAPER = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "REAPER LV1")   # de Total Control
+
+
+def _reaper_installe():
+    """VSC – REAPER de SuperHub installé (modules\\vsc-reaper, étape 5), sinon le REAPER LV1 de Total Control."""
+    if getattr(sys, "frozen", False):
+        d = os.path.join(os.path.dirname(sys.executable), "modules", "vsc-reaper")
+        if os.path.exists(os.path.join(d, "reaper.exe")):
+            return d
+    return ANCIEN_REAPER
+
+
+REAPER_LV1 = _reaper_installe()
 LIGNE_SCR = re.compile(r'^SCR \d+ \d+ RS[0-9a-fA-F]+ "Custom: lv1_scenes\.lua" (.+)$')
 LIGNE_OSC = re.compile(r'^(csurf_\d+=OSC "XTouch-LV1" \d+ \d+ )"([^"]*)"( .*)$')
 

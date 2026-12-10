@@ -1,16 +1,15 @@
-"""Compilation de l'installateur : dist/Push-Arena_Setup_<version>.exe
+"""Compilation de Push – Arena pour SuperHub : build/stage/payload (le build.py de SuperHub le reprend en
+modules\\push-arena ; l'installateur séparé a disparu à l'étape 5 du 2026-12-10, SuperHub installe tout)
 
     .venv\\Scripts\\python.exe packaging\\build.py
 
 1. icône (dessinée par pxr.icon) ;
 2. PyInstaller compile l'application (icône près de l'horloge, sans console) en dossier ;
-3. build/stage/payload = ce dossier + defaults/config.yaml, defaults/mapping.yaml + README ;
-4. PyInstaller compile packaging/installer.py en UN fichier qui embarque build/stage.
+3. build/stage/payload = ce dossier + defaults/config.yaml, defaults/mapping.yaml + README.
 Rien de personnel n'est embarqué : les réglages de l'utilisateur vivent dans %APPDATA%.
 """
 from __future__ import annotations
 
-import re
 import shutil
 import subprocess
 import sys
@@ -18,17 +17,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "build"
-DIST = ROOT / "dist"
 APP = "Push-Arena"
 sys.path.insert(0, str(ROOT / "src"))
 
 
 def version() -> str:
     from pxr import __version__
-    inst = (ROOT / "packaging" / "installer.py").read_text(encoding="utf-8")
-    m = re.search(r'^VERSION = "([^"]+)"', inst, re.M)
-    if not m or m.group(1) != __version__:
-        raise SystemExit(f"packaging/installer.py : VERSION ({m and m.group(1)}) différente de pxr ({__version__})")
     return __version__
 
 
@@ -67,14 +61,7 @@ def main() -> int:
         shutil.copy2(ROOT / f, payload / "defaults" / f)
     shutil.copy2(ROOT / "README.md", payload / "README.md")
     shutil.copy2(icon, payload / "app.ico")
-
-    print("== Installateur")
-    DIST.mkdir(exist_ok=True)
-    name = f"{APP}_Setup_{ver}"
-    pyinstaller(["--onefile", "--windowed", "--name", name, "--icon", str(icon), "--distpath", str(DIST),
-                 "--add-data", f"{stage}{';'}.", str(ROOT / "packaging" / "installer.py")])
-    exe = DIST / f"{name}.exe"
-    print(f"OK : {exe} ({exe.stat().st_size / 1e6:.0f} Mo)")
+    print(f"OK : {payload}")
     return 0
 
 

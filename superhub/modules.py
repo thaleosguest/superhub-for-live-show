@@ -143,21 +143,29 @@ MODULES_INSTALLES = {
     "xtouch-qlcplus": ("xtouch-qlcplus", "XTouch-QLCplus.exe", [], r"journaux\*.txt"),
     "switch": ("switch", "Switch.exe", [], r"journaux\*.txt"),
     "push-arena": ("push-arena", "Push-Arena.exe", [], None),
+    "reaper": ("vsc-reaper", "reaper.exe", [], None),      # étape 5 : REAPER portable installé par SuperHub
 }
 
 
 def defauts_installes(racine):
-    """Les définitions quand SuperHub est installé dans ``racine`` (VSC – REAPER reste celui de Total Control)."""
+    """Les définitions quand SuperHub est installé dans ``racine``. Étape 5 (2026-12-10) : VSC – REAPER dans
+    modules\\vsc-reaper (à défaut, le REAPER LV1 de Total Control) ; ``absent`` = app pas installée (pas de carte)."""
     out = copy.deepcopy(DEFAUTS)
     for d in out:
-        if d["id"] not in MODULES_INSTALLES:
-            continue
-        dossier, exe, args, journal = MODULES_INSTALLES[d["id"]]
-        cwd = os.path.join(racine, "modules", dossier)
-        d.update(cmd=[os.path.join(cwd, exe)] + args, cwd=cwd, exe=os.path.join(cwd, exe), ligne="")
-        if journal:
-            d["journal"] = [os.path.join(cwd, journal)]
+        if d["id"] in MODULES_INSTALLES:
+            dossier, exe, args, journal = MODULES_INSTALLES[d["id"]]
+            cwd = os.path.join(racine, "modules", dossier)
+            if d["id"] != "reaper" or os.path.exists(os.path.join(cwd, exe)):
+                d.update(cmd=[os.path.join(cwd, exe)] + args, cwd=cwd, exe=os.path.join(cwd, exe), ligne="")
+                if journal:
+                    d["journal"] = [os.path.join(cwd, journal)]
+        d["absent"] = not os.path.exists(os.path.expandvars(d["exe"]))
     return out
+
+
+def installes(defs):
+    """Sans les apps absentes du disque (SuperHub installé avec une partie des apps)."""
+    return [d for d in defs if not d.get("absent")]
 
 
 if getattr(sys, "frozen", False):
@@ -168,7 +176,7 @@ def dossier_push_arena():
     l'ancien dossier (%APPDATA%\\push-xtouch-resolume) y sont COPIÉS s'ils manquent (l'ancien ne bouge pas)."""
     base = os.environ.get("APPDATA", "")
     neuf, ancien = os.path.join(base, "push-arena"), os.path.join(base, "push-xtouch-resolume")
-    for f in ("config.yaml", "mapping.yaml"):
+    for f in ("config.yaml", "mapping.yaml", "recent_hosts.json"):
         if not os.path.exists(os.path.join(neuf, f)) and os.path.exists(os.path.join(ancien, f)):
             try:
                 os.makedirs(neuf, exist_ok=True)

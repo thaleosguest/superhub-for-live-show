@@ -3,7 +3,7 @@ import os as _os
 import sys as _sys
 
 APP_NAME = "SuperHub for LV1/QLC+/ARENA"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 # Depuis les sources : code commun du dépôt (dossier commun\, dont superhub_client). Compilé : déjà dans l'exe.
 _COMMUN = _os.path.normpath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "commun"))

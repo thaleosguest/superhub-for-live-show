@@ -54,7 +54,7 @@ def main(argv=None):
 
     journal = Journal(os.path.join(config.DOSSIER, "journaux"))
     reglages = config.defaut() if a.demo else config.charger(a.config)
-    defs = modules.definitions_demo(sys.executable, ICI) if a.demo else modules.definitions(reglages)
+    defs = modules.definitions_demo(sys.executable, ICI) if a.demo else modules.installes(modules.definitions(reglages))
     journal.ecrire("%s %s%s, admin : %s, réglages : %s" % (APP_NAME, VERSION, " (démo)" if a.demo else "",
                                                           "oui" if winproc.est_admin() else "non",
                                                           "aucun (démo)" if a.demo else a.config))
