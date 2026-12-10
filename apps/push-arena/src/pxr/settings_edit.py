@@ -14,7 +14,7 @@ LOCAL = "127.0.0.1"
 
 
 def parse_address(text: str) -> tuple[str, int | None]:
-    """« 192.168.1.50 », « 192.168.1.50:8081 », « desktop-mf » -> (host, port ou None). ValueError si invalide."""
+    """« 192.168.1.50 », « 192.168.1.50:8081 », « arena-pc » -> (host, port ou None). ValueError si invalide."""
     t = text.strip()
     if not t:
         raise ValueError("adresse vide")

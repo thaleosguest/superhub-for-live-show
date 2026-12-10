@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_parse_address():
     assert parse_address(" 192.168.1.50 ") == ("192.168.1.50", None)
-    assert parse_address("desktop-mf:8081") == ("desktop-mf", 8081)
+    assert parse_address("arena-pc:8081") == ("arena-pc", 8081)
     assert parse_address("http://100.100.10.60:8080/api/v1") == ("100.100.10.60", 8080)
     for bad in ("", "a b", "host:99999", "host:abc"):
         with pytest.raises(ValueError):
