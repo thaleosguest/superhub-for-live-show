@@ -1,4 +1,4 @@
-"""Bandeau à l'écran pendant la bascule vers la lumière (sb/bandeau.py, 0.3.7).
+"""Bandeau à l'écran pendant la bascule vers la lumière (xq/bandeau.py, super bridge 0.3.7).
 
   py -I tests/test_bandeau.py
 """
@@ -7,8 +7,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from sb import bandeau  # noqa: E402
-from sb.bandeau import BandeauEcran, SignalLumiere  # noqa: E402
+from xq import bandeau  # noqa: E402
+from xq.bandeau import BandeauEcran, SignalLumiere  # noqa: E402
 
 
 def lum(phase, n=None):
@@ -63,5 +63,15 @@ def main():
     print("test_bandeau : OK")
 
 
+def resync():
+    """Resync (SHIFT + SMPTE/BEATS dans Switch) vers la lumière : « RESYNC » au lieu de « SWITCHING »."""
+    s = SignalLumiere()
+    assert s.texte({"mode": "lumiere", "phase": "bascule", "n": None, "resync": True}, 0)[0] == "LIGHTS  -  RESYNC"
+    assert s.texte({"mode": "lumiere", "phase": "bascule", "n": None}, 0)[0] == "LIGHTS  -  SWITCHING"
+    assert s.texte({"mode": "lumiere", "phase": "rebours", "n": 2, "resync": True}, 0)[0] == "LIGHTS  -  DON'T TOUCH  -  2"
+    print("test_bandeau (resync) : OK")
+
+
 if __name__ == "__main__":
     main()
+    resync()

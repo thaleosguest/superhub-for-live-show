@@ -5,15 +5,16 @@
     py build.py --sans-pxr           # garder le pxr déjà compilé (build\\out\\pxr)…  (idem --sans-<module>)
 
 Sources des modules : dans ce dépôt, apps\\<app> (chemins modifiables) :
-  --superbridge apps\\superbridge       (0.4.0)
+  --superbridge apps\\superbridge       (0.5.0, futur Switch)
   --xtouch      apps\\xtouch-lv1        (0.9.4)
+  --xtouchqlc   apps\\xtouch-qlcplus    (0.1.0)
   --gainrecall  apps\\x32-gain-recall   (3.3.0-a6)
   --pxr         apps\\pxr               (0.2.3, venv Python 3.12 à lui : apps\\pxr\\.venv, voir apps\\pxr\\requirements-lock.txt)
 
 Pourquoi plusieurs exes et pas un seul : XTouch-LV1 et Gain Recall ont chacun un paquet « lv1 » différent, et pxr
 exige son Python 3.12 (python-rtmidi). Chaque module est donc compilé comme il l'est seul ; l'installeur les pose tous
 dans un dossier (SuperHub.exe + modules\\…) et le hub les lance : une installation, une icône.
-Hub, super bridge, XTouch-LV1 et Gain Recall : Python du lanceur « py » (PyInstaller + PySide6 requis).
+Hub, super bridge, XTouch-LV1, X-Touch – QLC+ et Gain Recall : Python du lanceur « py » (PyInstaller + PySide6 requis).
 """
 import argparse
 import os
@@ -80,11 +81,21 @@ def hub(ico):
 def superbridge(src):
     pyinstaller(["--noconsole", "--name", "SuperBridge", "--distpath", OUT, "--paths", src, "--paths", COMMUN,
                  "--hidden-import", "sb.reglages", "--hidden-import", "tray", "--hidden-import", "winmidi",
+                 "--hidden-import", "fenetres_win",
                  os.path.join(src, "superbridge.py")], src)
     sb = os.path.join(OUT, "SuperBridge", "sb")            # lus par la page de réglages du hub (même code)
     os.makedirs(sb, exist_ok=True)
     for f in ("config.py", "cartes.py"):
         shutil.copy2(os.path.join(src, "sb", f), os.path.join(sb, f))
+
+
+def xtouchqlc(src):
+    pyinstaller(["--noconsole", "--name", "XTouch-QLCplus", "--distpath", OUT, "--paths", src, "--paths", COMMUN,
+                 "--hidden-import", "tray", "--hidden-import", "fenetres_win", "--hidden-import", "xq.bandeau",
+                 os.path.join(src, "xtouch_qlcplus.py")], src)
+    xq = os.path.join(OUT, "XTouch-QLCplus", "xq")         # lu par la page de réglages du hub (même code)
+    os.makedirs(xq, exist_ok=True)
+    shutil.copy2(os.path.join(src, "xq", "config.py"), os.path.join(xq, "config.py"))
 
 
 def xtouch(src):
@@ -137,10 +148,11 @@ def assembler(ver):
     shutil.rmtree(os.path.join(BUILD, "stage"), ignore_errors=True)
     shutil.copytree(os.path.join(OUT, "SuperHub"), stage)
     m = os.path.join(stage, "modules")
-    for src, dst in (("SuperBridge", "superbridge"), ("XTouch-LV1", "xtouch-lv1"), ("gain-recall", "gain-recall"),
-                     ("pxr", "pxr")):
+    for src, dst in (("SuperBridge", "superbridge"), ("XTouch-LV1", "xtouch-lv1"), ("XTouch-QLCplus", "xtouch-qlcplus"),
+                     ("gain-recall", "gain-recall"), ("pxr", "pxr")):
         shutil.copytree(os.path.join(OUT, src), os.path.join(m, dst),     # jamais de journal ni de réglage d'essai
-                        ignore=shutil.ignore_patterns("journaux", "*_journal_*", "superbridge.json", "*console*.txt"))
+                        ignore=shutil.ignore_patterns("journaux", "*_journal_*", "superbridge.json",
+                                                      "xtouch_qlcplus.json", "*console*.txt"))
     with open(os.path.join(stage, "VERSION.txt"), "w", encoding="utf-8") as f:
         f.write("SuperHub for Live Show %s\n" % ver)
     return stage
@@ -160,19 +172,21 @@ def main():
     ap = argparse.ArgumentParser(description="Compilation de SuperHub for Live Show")
     ap.add_argument("--superbridge", default=os.path.join(apps, "superbridge"))
     ap.add_argument("--xtouch", default=os.path.join(apps, "xtouch-lv1"))
+    ap.add_argument("--xtouchqlc", default=os.path.join(apps, "xtouch-qlcplus"))
     ap.add_argument("--gainrecall", default=os.path.join(apps, "x32-gain-recall"))
     ap.add_argument("--pxr", default=os.path.join(apps, "pxr"))
-    for m in ("hub", "superbridge", "xtouch", "gainrecall", "pxr"):
+    for m in ("hub", "superbridge", "xtouch", "xtouchqlc", "gainrecall", "pxr"):
         ap.add_argument("--sans-" + m, action="store_true", help="garder la compilation précédente de " + m)
     a = ap.parse_args()
     ver = version()
     os.makedirs(OUT, exist_ok=True)
     print("SuperHub %s — sources :" % ver)
-    for nom in ("superbridge", "xtouch", "gainrecall", "pxr"):
+    for nom in ("superbridge", "xtouch", "xtouchqlc", "gainrecall", "pxr"):
         print("  %-12s %s  %s" % (nom, getattr(a, nom), git_etat(getattr(a, nom))))
     ico = icone()
     etapes = (("hub", lambda: hub(ico)), ("superbridge", lambda: superbridge(a.superbridge)),
-              ("xtouch", lambda: xtouch(a.xtouch)), ("gainrecall", lambda: gainrecall(a.gainrecall)),
+              ("xtouch", lambda: xtouch(a.xtouch)), ("xtouchqlc", lambda: xtouchqlc(a.xtouchqlc)),
+              ("gainrecall", lambda: gainrecall(a.gainrecall)),
               ("pxr", lambda: pxr(a.pxr)))
     for nom, faire in etapes:
         if getattr(a, "sans_" + nom):

@@ -16,7 +16,7 @@ from fake_rtpmidi import FakeDevice  # noqa: E402
 import rtpmidi  # noqa: E402
 from sb.coeur import Coeur, Unit  # noqa: E402
 from sb.liaison import LiaisonRtp  # noqa: E402
-from sb.mode_lumiere import ModeLumiere  # noqa: E402
+from mode_essai import Ecran  # noqa: E402
 
 SILENCE = lambda *a: None  # noqa: E731
 
@@ -37,7 +37,7 @@ def main():
     li = LiaisonRtp([{"name": "X-TOUCH", "ip": "127.0.0.1", "port": 45108},
                      {"name": "X-TOUCH-EXT", "ip": "127.0.0.1", "port": 45106}], bind_ip="127.0.0.1", log=SILENCE)
     core = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], li, log=SILENCE)
-    core.ajouter(ModeLumiere())
+    core.ajouter(Ecran())
     th = threading.Thread(target=core.run, daemon=True)
     th.start()
     try:

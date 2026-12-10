@@ -13,14 +13,15 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import sb  # noqa: E402,F401  (rend visible le code commun)
 import netmidi  # noqa: E402
 from sb import coeur  # noqa: E402
 from sb.coeur import Coeur, Unit  # noqa: E402
 from sb.liaison import LiaisonFausse  # noqa: E402
-from sb.mode_lumiere import ModeLumiere  # noqa: E402
-from sb.mode_lv1 import ModeLV1  # noqa: E402
+from mode_essai import Ecran  # noqa: E402
+from sb.mode_relais import ModeRelais, TOUCHES_LV1  # noqa: E402
 
 coeur.RAFRAICHIR = 99.0
 coeur.BANNER_SECS = 0.05
@@ -53,8 +54,8 @@ def main():
 
     li = LiaisonFausse(2)
     core = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], li, log=SILENCE)
-    lv1 = ModeLV1("127.0.0.1", port, log=SILENCE)
-    core.ajouter(ModeLumiere())
+    lv1 = ModeRelais("lv1", "LV1", "XTouch-LV1", "127.0.0.1", port, touches=TOUCHES_LV1, log=SILENCE)
+    core.ajouter(Ecran())
     core.ajouter(lv1)
     th = threading.Thread(target=core.run, daemon=True)
     th.start()

@@ -14,6 +14,13 @@ Trames : [taille 4 octets BE][type 1 octet][données]. Relais -> hôte : b"H" JS
 [n° de sortie, status, d1, d2], b"L" [n° de sortie] + SysEx. Une seule X-Touch par hôte : un 2e relais remplace le 1er.
 0.9.3 : relais -> hôte b"E" JSON {"mode", "phase", "n"} = bascule du super bridge (``RelayHub.surface``) ; ignorée par
 les versions d'avant (elles ne lisent que H et I).
+Switch (2026-12-10 : une app par mode, chacune hôte de son relais ; X-Touch – QLC+ sur ``PORT_QLC``) :
+- relais -> hôte b"P" JSON {"id"} : « relis ta source » (bascule ou resync vers cette app) ;
+- hôte -> relais b"C" JSON {"pret": true, "touches": {nom de sortie: [notes]}} : ce que sait l'hôte (réponse P,
+  touches assignées pour les LED tenues), envoyé après chaque H et à chaque changement (``RelayHub.annoncer``) ;
+- hôte -> relais b"R" JSON {"id"} : relecture faite ; ses écrans / LED / moteurs sont partis AVANT (même connexion) ;
+- H peut porter d'autres clés (``Relay(extra=...)``, ex. {"ext_a_gauche": true}), lues par ``RelayHub.client``.
+Un hôte qui n'appelle pas ``annoncer`` (XTouch-LV1) n'envoie ni C ni R ; un relais d'avant ignore C et R.
 """
 import json
 import socket
@@ -23,6 +30,7 @@ import threading
 import time
 
 PORT = 9310
+PORT_QLC = 9311          # X-Touch – QLC+ (hôte de son relais, comme XTouch-LV1 sur PORT)
 NET_BASE = 1000          # numéros des ports réseau dans les listes de CombinedOut / CombinedIn
 
 
@@ -65,6 +73,7 @@ class RelayHub(threading.Thread):
         super().__init__(daemon=True, name="relay-hub")
         self.port, self.log = port, log
         self.lock = threading.Lock()
+        self.envoi = threading.Lock()   # un seul envoi à la fois (fil du pont, fil de la connexion : trame C)
         self.sock = None
         self.gen = 0                 # change à chaque relais : les poignées d'avant deviennent invalides
         self.peer = None             # (adresse, nom du PC) du relais connecté
@@ -72,6 +81,9 @@ class RelayHub(threading.Thread):
         self.in_units = {}           # n° d'entrée du relais -> unité du pont
         self.events = None           # file des messages reçus (celle de WinMidiIn)
         self.surface = None          # dernier état de bascule du super bridge (trame E), None sans relais
+        self.client = {}             # dernière trame H du relais (clés en plus : ``Relay(extra=...)``)
+        self.capacites = None        # trame C envoyée au relais (None : rien, comme XTouch-LV1)
+        self.demande = None          # id de la dernière trame P reçue (relecture demandée), None après la réponse
         self.stop_flag = False
         self.error = None
 
@@ -82,7 +94,8 @@ class RelayHub(threading.Thread):
                 raise OSError("X-Touch réseau déconnectée")
             sock = self.sock
         try:
-            sock.sendall(frame(payload_kind, payload))
+            with self.envoi:
+                sock.sendall(frame(payload_kind, payload))
         except OSError as e:
             self._drop(sock, "envoi impossible : %s" % e)
             raise OSError("X-Touch réseau : %s" % e)
@@ -108,6 +121,25 @@ class RelayHub(threading.Thread):
     def close_ins(self):
         with self.lock:
             self.in_units = {}
+
+    def annoncer(self, capacites):
+        """Trame C (dict) : envoyée maintenant si un relais est là, puis après chaque trame H."""
+        with self.lock:
+            change, self.capacites = capacites != self.capacites, dict(capacites)
+        if change:
+            self.repondre(b"C", self.capacites)
+
+    def repondre(self, kind, obj):
+        """Trame JSON vers le relais connecté (rien sans relais)."""
+        with self.lock:
+            sock = self.sock
+        if sock is None:
+            return
+        try:
+            with self.envoi:
+                sock.sendall(frame(kind, json.dumps(obj).encode("utf-8")))
+        except OSError as e:
+            self._drop(sock, "envoi impossible : %s" % e)
 
     # -- réseau ----------------------------------------------------------------------------------------------------
     def run(self):
@@ -144,7 +176,7 @@ class RelayHub(threading.Thread):
             if self.sock is not sock:
                 return
             self.sock, self.outs, self.ins, self.in_units = None, [], [], {}
-            self.surface = None
+            self.surface, self.client, self.demande = None, {}, None
             self.gen += 1
             peer, self.peer = self.peer, None
         try:
@@ -184,10 +216,23 @@ class RelayHub(threading.Thread):
                             changed = (hello.get("outs"), hello.get("ins")) != (self.outs, self.ins)
                             self.outs, self.ins = list(hello.get("outs") or []), list(hello.get("ins") or [])
                             self.peer = (addr[0], hello.get("name") or addr[0])
+                            self.client = hello
                             if changed:              # ports changés (USB rebranché) : poignées d'avant invalides
                                 self.gen += 1
                                 self.in_units = {}
+                            capacites = self.capacites
                         self.log("  X-Touch réseau : relais %s (%s), ports %s" % (self.peer[1], addr[0], self.outs))
+                        if capacites is not None:
+                            with self.envoi:
+                                conn.sendall(frame(b"C", json.dumps(capacites).encode("utf-8")))
+                    elif kind == b"P":                   # relecture demandée (Switch)
+                        try:
+                            demande = json.loads(data.decode("utf-8")).get("id")
+                        except (ValueError, AttributeError):
+                            demande = None
+                        with self.lock:
+                            if self.sock is conn:
+                                self.demande = demande
                     elif kind == b"I" and len(data) == 4:
                         with self.lock:
                             unit = self.in_units.get(data[0]) if self.sock is conn else None
@@ -280,8 +325,11 @@ def relay_reachable(ips, port=PORT, timeout=0.6):
 class Relay:
     """Fait suivre la X-Touch / l'Extender branchées ici vers l'hôte ``host`` (PC de la LV1)."""
 
-    def __init__(self, hosts, name, version, midi_out, midi_in_factory, pick_ports, stop, log=print, port=PORT):
+    def __init__(self, hosts, name, version, midi_out, midi_in_factory, pick_ports, stop, log=print, port=PORT,
+                 extra=None):
         self.hosts, self.name, self.version, self.port = list(hosts), name, version, port
+        self.extra = dict(extra or {})     # clés en plus dans la trame H
+        self.on_frame = None               # (type, données) des trames C / R de l'hôte, fil du relais
         self.midi_out, self.midi_in_factory, self.pick_ports = midi_out, midi_in_factory, pick_ports
         self.stop, self.log = stop, log
         self.outs, self.ins = [], []       # [(index winmm, nom, poignée)]
@@ -328,9 +376,20 @@ class Relay:
         self.outs, self.ins = [], []
 
     def hello(self):
-        return frame(b"H", json.dumps({"name": self.name, "version": self.version,
-                                        "outs": [n for _i, n, _h in self.outs],
-                                        "ins": [n for _i, n, _h in self.ins]}).encode("utf-8"))
+        h = dict(self.extra, name=self.name, version=self.version, outs=[n for _i, n, _h in self.outs],
+                 ins=[n for _i, n, _h in self.ins])
+        return frame(b"H", json.dumps(h).encode("utf-8"))
+
+    def send_frame(self, kind, payload):
+        """Trame vers l'hôte (E, P) ; False sans connexion."""
+        with self.lock:
+            if self.sock is None:
+                return False
+            try:
+                self.sock.sendall(frame(kind, payload))
+                return True
+            except OSError:
+                return False
 
     def send_input(self, unit, status, d1, d2):
         with self.lock:
@@ -351,6 +410,10 @@ class Relay:
             self.send_input(unit, st, d1, d2)
 
     def play(self, kind, data):
+        if kind not in (b"S", b"L"):
+            if self.on_frame is not None:
+                self.on_frame(kind, data)
+            return
         if not data or data[0] >= len(self.outs):
             return
         h = self.outs[data[0]][2]

@@ -184,6 +184,11 @@ class Carte(QFrame):
             det = " · ".join("%s: %s" % (l, v) for l, v in r.get("details", []))
         else:
             couleur, t, det = COULEURS.get(m.etat, "#6b7280"), M.TEXTES.get(m.etat, m.etat), ""
+        sw = self.fen.g.switch_de(m)                       # app X-Touch : état de la X-Touch, vu par Switch
+        if sw is not None and m.en_marche():
+            rs = sw.rapport()
+            x = (rs or {}).get("texte") or M.TEXTES.get(sw.etat, sw.etat)
+            det = (det + " · " if det else "") + "X-Touch: %s" % x
         self.point.setStyleSheet(pastille(couleur))
         self.etat.setText(t + (" — " + m.detail if m.detail else ""))
         self.details.setText(det)
@@ -257,7 +262,7 @@ class Fenetre(QWidget):
 
         # cartes dans une zone qui défile : une carte garde toujours sa hauteur (détails jamais coupés)
         from PySide6.QtWidgets import QScrollArea
-        self.cartes = [Carte(self, m) for m in self.g.modules]
+        self.cartes = [Carte(self, m) for m in self.g.modules if not m.d.get("cache")]   # Switch : sans carte
         zone = QWidget()
         zone.setObjectName("zone")
         zv = QVBoxLayout(zone)
@@ -394,7 +399,7 @@ class Fenetre(QWidget):
             self.icone_couleur = c
             self.tray.setIcon(icone(c))
         bulles = ["%s: %s" % (m.d["nom"], (m.rapport() or {}).get("texte") or M.TEXTES.get(m.etat, m.etat))
-                  for m in self.g.modules if m.actif]
+                  for m in self.g.modules if m.actif and not m.d.get("cache")]
         self.tray.setToolTip(("SuperHub\n" + "\n".join(bulles))[:127])
 
     def actions_de(self, m):
@@ -406,6 +411,10 @@ class Fenetre(QWidget):
             out.append((libelle, lambda mid=m.id, nom=nom: self._action(mid, nom)))
         for nom, libelle in m.d.get("actions_hub", []):
             out.append((libelle, lambda m=m, nom=nom: M.action_hub(m.d, nom, self.journal.ecrire)))
+        sw = self.g.switch_de(m)                           # actions de Switch pour cette app (afficher, resync)
+        if sw is not None and sw.en_marche():
+            for nom, libelle in m.d.get("actions_switch", []):
+                out.append((libelle, lambda mid=sw.id, nom=nom: self._action(mid, nom)))
         return out
 
     def _action(self, mid, nom):
@@ -431,6 +440,8 @@ class Fenetre(QWidget):
         self.menu.addAction("Open SuperHub", self.montrer)
         self.menu.addSeparator()
         for m in self.g.modules:
+            if m.d.get("cache"):
+                continue                                   # Switch : suit les apps X-Touch
             a = QAction("%s — %s" % (m.d["nom"], M.TEXTES.get(m.etat, m.etat)), self.menu)
             a.setCheckable(True)
             a.setChecked(m.en_marche())

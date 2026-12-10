@@ -1,4 +1,5 @@
-"""Mode Lumière : QLC+ façon grandMA compact, par l'accès web de QLC+ (voir ``qlc.py``).
+"""Mode Lumière : QLC+ façon grandMA compact, par l'accès web de QLC+ (voir ``qlc.py``). Sorti du super bridge le
+2026-12-10 : tourne dans X-Touch – QLC+ (``hote.py``), la surface arrive par Switch.
 
 Executors = faders de la console virtuelle de QLC+ :
 - dans le frame dont le nom commence par « EXEC » (ex. « EXECUTORS »), page courante du frame ; sinon, tous les
@@ -29,8 +30,8 @@ Executors = faders de la console virtuelle de QLC+ :
 import time
 import unicodedata
 
-from .coeur import Mode
-from .image import sysex
+from xtouch_image import sysex                    # code commun (dossier commun du dépôt)
+from xtouch_mode import Mode
 
 NOTE_REC, NOTE_SOLO, NOTE_MUTE, NOTE_SELECT = 0x00, 0x08, 0x10, 0x18
 NOTE_TOUCH = 0x68                                       # 0x68-0x6F tranches, 0x70 master
@@ -161,6 +162,10 @@ class ModeLumiere(Mode):
         units.sort(key=lambda u: (core.units[u].kind == "main") == self.ext_a_gauche)
         self.strips = [(u, ch) for u in units for ch in range(8)]
         self.execs = [None] * len(self.strips)
+        self.touche.clear()                               # rattaché (autres unités) : rien sous le doigt, tout redit
+        self.vu.clear()
+        if self.vc is not None:
+            self._executors()
 
     def demarrer(self):
         if self.lien:

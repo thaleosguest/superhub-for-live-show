@@ -84,7 +84,8 @@ class Fenetre:
         r += 1
 
         titre("Software")
-        for cle, text in (("lv1", "XTouch-LV1 (relay host, PC of the LV1)"), ("qlc", "QLC+ web access (-w)")):
+        for cle, text in (("lv1", "XTouch-LV1 (relay host, PC of the LV1)"),
+                          ("lumiere", "X-Touch - QLC+ (relay host)")):
             ttk.Label(f, text=text).grid(row=r, column=1, columnspan=2, sticky="w")
             champ(cle + ".ip", self.cfg[cle]["ip"]).grid(row=r, column=3, padx=2, pady=1)
             champ(cle + ".port", self.cfg[cle]["port"], 7).grid(row=r, column=4, padx=2)
@@ -145,7 +146,7 @@ class Fenetre:
         cfg["xtouch"]["carte"] = self.carte_choisie()
         cfg["xtouch"]["ext_a_gauche"] = v["ext_a_gauche"].get()
         cfg["mode_depart"] = "lv1" if v["mode_depart"].get() == "LV1" else "lumiere"
-        for cle in ("lv1", "qlc"):
+        for cle in ("lv1", "lumiere"):
             cfg[cle]["ip"] = v[cle + ".ip"].get().strip()
             cfg[cle]["port"] = entier(cle + ".port")
         cfg["verrou"]["pairs"] = [p.strip() for p in v["pairs"].get().split(",") if p.strip()]

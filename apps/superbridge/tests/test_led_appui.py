@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from sb import coeur  # noqa: E402
 from sb.coeur import Coeur, Mode, Unit  # noqa: E402
 from sb.liaison import LiaisonFausse  # noqa: E402
-from sb.mode_lv1 import ModeLV1  # noqa: E402
+from sb.mode_relais import ModeRelais, TOUCHES_LV1  # noqa: E402
 
 coeur.MAX_MAINS, coeur.MAX_RECALCUL, coeur.MOTEURS = 0.3, 0.3, (0.05, 0.1)
 coeur.DECOMPTE, coeur.PRET_SECS, coeur.RAFRAICHIR = 0.2, 0.05, 99.0
@@ -125,21 +125,11 @@ def main():
     assert not core.allumees[MAIN]
 
     # touches du mode LV1 (XTouch-LV1) : tranches sur les deux unités, le reste sur la principale
-    lv1 = ModeLV1("127.0.0.1", 1)
+    lv1 = ModeRelais("lv1", "LV1", "XTouch-LV1", "127.0.0.1", 1, touches=TOUCHES_LV1)
     lv1.core = core
     assert lv1.assignee(EXT, 0x18) and lv1.assignee(MAIN, 0x32) and lv1.assignee(MAIN, 0x36)
     assert not lv1.assignee(EXT, 0x32) and not lv1.assignee(MAIN, 0x2B) and not lv1.assignee(MAIN, 0x51)
-    # touches du mode Lumière : tranches seulement si elles ont un executor ; transport et BANK sur la principale
-    from sb.mode_lumiere import ModeLumiere
-    core2 = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], LiaisonFausse(2), log=lambda *a: None)
-    lum = ModeLumiere(log=lambda *a: None)
-    core2.ajouter(lum)
-    n = lum._n(MAIN, 0)
-    assert n is not None and not lum.assignee(MAIN, 0x10), "pas d'executor : MUTE 1 non assignée"
-    lum.execs[n] = {"id": 7}
-    assert lum.assignee(MAIN, 0x10) and lum.assignee(MAIN, 0x18) and not lum.assignee(MAIN, 0x11)
-    assert lum.assignee(MAIN, 0x5E) and lum.assignee(MAIN, 0x2E) and not lum.assignee(EXT, 0x5E)
-    assert not lum.assignee(MAIN, 0x32), "FLIP ne sert pas en Lumière"
+    # touches du mode Lumière : annoncées par X-Touch – QLC+ (trame C), voir apps/xtouch-qlcplus/tests
     print("test_led_appui : OK")
 
 

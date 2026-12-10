@@ -2,7 +2,9 @@
 
 Un profil garde :
 - les modules actifs (cases « Enabled ») et les remplacements du hub (onglet Program) ;
-- les réglages du super bridge (superbridge.json entier : X-Touch, carte réseau, XTouch-LV1, QLC+, pairs) ;
+- les réglages du super bridge / Switch (superbridge.json entier : X-Touch, carte réseau, hôtes des apps, pairs) ;
+- les réglages de X-Touch – QLC+ (xtouch_qlcplus.json : adresse de QLC+, bandeau) ; un profil d'avant 2026-12-10
+  les a dans « superbridge » (« qlc », « bandeau_ecran ») : repris de là ;
 - dans pxr : adresse et port d'Arena, Push 2, écran, X-Touch (seulement ces lignes de config.yaml).
 Rangés dans superhub.json (« profils »), le profil courant dans « profil ». Rien d'autre n'est touché.
 """
@@ -20,19 +22,34 @@ def _pxr_chemin():
     return os.path.join(os.environ.get("APPDATA", ""), "push-xtouch-resolume", "config.yaml")
 
 
-def _sb(gestionnaire):
-    m = gestionnaire.par_id.get("superbridge")
+def _cfg(gestionnaire, mid, code, fichier, sources):
+    """(module de config de l'app, chemin de son fichier de réglages), ou (None, None)."""
+    m = gestionnaire.par_id.get(mid)
     if not m:
         return None, None
-    from . import modules as M
-    dossier = m.d.get("cwd") or M.SB_SOURCES
+    dossier = m.d.get("cwd") or sources
     cmd = m.d.get("cmd") or []
     chemin = cmd[cmd.index("--config") + 1] if "--config" in cmd and cmd.index("--config") + 1 < len(cmd) \
-        else os.path.join(dossier, "superbridge.json")
+        else os.path.join(dossier, fichier)
     try:
-        return runpy.run_path(os.path.join(dossier, "sb", "config.py")), chemin
+        return runpy.run_path(os.path.join(dossier, *code)), chemin
     except OSError:
         return None, None
+
+
+def _sb(gestionnaire):
+    from . import modules as M
+    return _cfg(gestionnaire, "superbridge", ("sb", "config.py"), "superbridge.json", M.SB_SOURCES)
+
+
+def _xq(gestionnaire):
+    from . import modules as M
+    return _cfg(gestionnaire, "xtouch-qlcplus", ("xq", "config.py"), "xtouch_qlcplus.json", M.XQ_SOURCES)
+
+
+def _complet(C, cfg):
+    """Réglages d'un profil complétés par les valeurs par défaut de la version installée (clés ajoutées depuis)."""
+    return C["_fusion"](copy.deepcopy(C["DEFAUT"]), copy.deepcopy(cfg))
 
 
 def capturer(reglages, gestionnaire, chemin_pxr=None):
@@ -40,12 +57,12 @@ def capturer(reglages, gestionnaire, chemin_pxr=None):
     p = {"actifs": {m.id: m.actif for m in gestionnaire.modules},
          "modules": {k: {c: v for c, v in o.items() if c != "actif"}
                      for k, o in copy.deepcopy(reglages.get("modules", {})).items()}}
-    C, chemin = _sb(gestionnaire)
-    if C:
-        try:
-            p["superbridge"] = C["charger"](chemin)
-        except ValueError:
-            pass
+    for cle, (C, chemin) in (("superbridge", _sb(gestionnaire)), ("xtouch-qlcplus", _xq(gestionnaire))):
+        if C:
+            try:
+                p[cle] = C["charger"](chemin)
+            except ValueError:
+                pass
     try:
         with open(chemin_pxr or _pxr_chemin(), encoding="utf-8", newline="") as f:
             t = f.read()
@@ -71,15 +88,24 @@ def appliquer(profil, reglages, gestionnaire, chemin_pxr=None):
         if (m.d.get("cmd"), m.d.get("cwd"), m.d.get("exe")) != avant:
             changes.add(m.id)
     reglages["modules"] = over
-    C, chemin = _sb(gestionnaire)
-    if C and "superbridge" in profil:
+    xq = profil.get("xtouch-qlcplus")
+    ancien = profil.get("superbridge") or {}
+    if xq is None and isinstance(ancien.get("qlc"), dict):  # profil d'avant X-Touch – QLC+ : QLC+ était au super bridge
+        xq = {"qlc": ancien["qlc"]}
+        if isinstance(ancien.get("bandeau_ecran"), bool):
+            xq["bandeau_ecran"] = ancien["bandeau_ecran"]
+    for mid, (C, chemin), voulu in (("superbridge", _sb(gestionnaire), profil.get("superbridge")),
+                                    ("xtouch-qlcplus", _xq(gestionnaire), xq)):
+        if not C or voulu is None:
+            continue
         try:
             actuel = C["charger"](chemin)
         except ValueError:
             actuel = None
-        if actuel != profil["superbridge"] and not C["verifier"](profil["superbridge"]):
-            C["enregistrer"](chemin, profil["superbridge"])
-            changes.add("superbridge")
+        voulu = _complet(C, voulu)
+        if actuel != voulu and not C["verifier"](voulu):
+            C["enregistrer"](chemin, voulu)
+            changes.add(mid)
     if "pxr" in profil:
         chemin = chemin_pxr or _pxr_chemin()
         try:

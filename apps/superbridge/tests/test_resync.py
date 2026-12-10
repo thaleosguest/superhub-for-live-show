@@ -11,7 +11,6 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from sb import coeur  # noqa: E402
-from sb.bandeau import SignalLumiere  # noqa: E402
 from sb.coeur import Coeur, Mode, Unit  # noqa: E402
 from sb.liaison import LiaisonFausse  # noqa: E402
 
@@ -151,15 +150,6 @@ def resync_par_commande():
     print("ok : resync par l'action (SuperHub / icône)")
 
 
-def bandeau_resync():
-    s = SignalLumiere()
-    assert s.texte({"mode": "lumiere", "phase": "bascule", "n": None, "resync": True}, 0)[0] == "LIGHTS  -  RESYNC"
-    assert s.texte({"mode": "lumiere", "phase": "bascule", "n": None}, 0)[0] == "LIGHTS  -  SWITCHING"
-    assert s.texte({"mode": "lumiere", "phase": "rebours", "n": 2, "resync": True}, 0)[0] == "LIGHTS  -  DON'T TOUCH  -  2"
-    print("ok : bandeau sur QLC+ (RESYNC)")
-
-
 if __name__ == "__main__":
     resync_par_la_surface()
     resync_par_commande()
-    bandeau_resync()

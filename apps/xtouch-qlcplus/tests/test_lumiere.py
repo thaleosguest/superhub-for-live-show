@@ -1,4 +1,4 @@
-"""Mode Lumière contre un faux QLC+ (HTTP + WebSocket) : executors, Go / Flash / Off, retours, pages, cue list,
+"""Mode Lumière (hôte sans Switch) contre un faux QLC+ (HTTP + WebSocket) : executors, Go / Flash / Off, retours, pages, cue list,
 Grand Master, toucher des faders, perte et retour de QLC+.
 
   py -I tests/test_lumiere.py
@@ -11,13 +11,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fake_qlc import FauxQlc  # noqa: E402
-from sb import coeur, qlc  # noqa: E402
-from sb.coeur import Coeur, Unit  # noqa: E402
-from sb.liaison import LiaisonFausse  # noqa: E402
-from sb.mode_lumiere import ModeLumiere, couleur_mc  # noqa: E402
+from xq import qlc  # noqa: E402
+from xq.hote import Hote  # noqa: E402
+from xq.mode_lumiere import ModeLumiere, couleur_mc  # noqa: E402
+from xtouch_mode import Unit  # noqa: E402
 
-coeur.RAFRAICHIR = 99.0
-coeur.BANNER_SECS = 0.05
 qlc.POLL = 0.2
 
 
@@ -30,8 +28,9 @@ def main():
     assert couleur_mc("#ffffff00") == 3 and couleur_mc("") == 7
 
     fq = FauxQlc()
-    li = LiaisonFausse(2)
-    core = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], li, log=lambda *a: None)
+    sent = [[], []]
+    core = Hote(units=[Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], actif="lumiere",
+                sortie=lambda u, m: sent[u].append(m), log=lambda *a: None)
     lum = ModeLumiere(ext_a_gauche=True, lien=qlc.LienQlc("127.0.0.1", fq.port, log=lambda *a: None))
     core.ajouter(lum)
     lum.demarrer()
@@ -89,7 +88,7 @@ def main():
         # couronne = niveau de l'executor (remplissage) ; vumètre = niveau x Grand Master (GM à 255 ici)
         assert attendre(lambda: lum.images[1].cc.get(0x30 + 3) == 0x20 | round(50 * 11 / 255)), lum.images[1].cc
         assert lum.images[1].cc.get(0x30 + 5) == 0, "couronne éteinte à 0"
-        vus = lambda u, ch: [m[1] & 0x0F for m in li.sent[u] if m[0] == 0xD0 and m[1] >> 4 == ch]  # noqa: E731
+        vus = lambda u, ch: [m[1] & 0x0F for m in sent[u] if m[0] == 0xD0 and m[1] >> 4 == ch]  # noqa: E731
         assert attendre(lambda: vus(1, 3)[-1:] == [round(50 * 12 / 255)]), vus(1, 3)
         n_vu = len(vus(1, 3))
         attendre(lambda: False, 0.6)

@@ -2,11 +2,11 @@
 
 - Dossier : %LOCALAPPDATA%\\Programs\\SuperHub (sans droits administrateur pour installer ; SuperHub, lui, demande
   l'admin à chaque lancement : XTouch-LV1 et Gain Recall en ont besoin).
-- Contenu : SuperHub.exe + modules\\{gain-recall, xtouch-lv1, superbridge, pxr}. REAPER LV1 n'est pas inclus : le hub
+- Contenu : SuperHub.exe + modules\\{gain-recall, xtouch-lv1, xtouch-qlcplus, superbridge, pxr}. REAPER LV1 n'est pas inclus : le hub
   lance celui de Total Control for LV1 s'il est installé.
 - Réglages personnels : jamais écrasés. À la 1re installation, COPIE (les originaux ne bougent pas) des réglages de
   XTouch-LV1 installé par Total Control (calibration des faders, écran, choix de la LV1…) et de
-  C:\\superbridge\\superbridge.json, si on le veut.
+  C:\\superbridge\\superbridge.json, si on le veut (X-Touch – QLC+ y reprend l'adresse de QLC+ à son 1er lancement).
 - REAPER LV1 (0.1.5, panne du 2026-12-02 : pistes et scènes plus synchronisées) : XTouch-LV1 échange ses fichiers avec
   les scripts LV1 de REAPER dans le dossier ``reaper`` À CÔTÉ DE SON EXE. REAPER LV1 a été branché par Total Control
   sur ``Programs\\XTouch-LV1\\reaper`` ; le XTouch-LV1 de SuperHub écrit dans ``modules\\xtouch-lv1\\reaper``. L'installeur
@@ -30,7 +30,7 @@ import sys
 import threading
 
 APP = "SuperHub for Live Show"
-VERSION = "0.1.10"
+VERSION = "0.1.11"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
@@ -318,8 +318,8 @@ def fenetre(mode):
                                                                    parent=root)
         root.destroy()
         return
-    ttk.Label(f, text="Installs SuperHub and its modules (X32 Gain Recall 3.2.1, XTouch-LV1 0.9.3,\n"
-                      "Super Bridge 0.4.0, Push → Arena 0.2.3) in:\n%s\n\n"
+    ttk.Label(f, text="Installs SuperHub and its modules (X32 Gain Recall 3.3.0-a6, XTouch-LV1 0.9.4,\n"
+                      "X-Touch – QLC+ 0.1.0, Super Bridge 0.5.0, Push → Arena 0.2.3) in:\n%s\n\n"
                       "REAPER LV1 (if installed) is connected to SuperHub's XTouch-LV1\n"
                       "(track names and scenes sync); close REAPER LV1 before installing." % CIBLE
               ).grid(sticky="w", pady=(6, 8))

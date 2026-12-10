@@ -34,13 +34,19 @@
   (écrans, LED, moteurs), compte à rebours. Toujours de la source vers la surface, jamais l'inverse. En LV1, l'image
   renvoyée est la dernière écrite par XTouch-LV1 (il ne sait pas tout renvoyer sur demande).
 - Un bouton appuyé dans un mode est relâché dans CE mode, et son relâchement réel n'est donné à aucun mode.
-- Un seul fil (``run``) touche aux images et à l'appareil ; les autres fils passent par ``poster``.
+- **Modes absents** (Switch, 2026-12-10) : un mode dont l'app n'est pas là (``Mode.disponible``) n'est jamais choisi.
+  Une seule app X-Touch lancée : SHIFT + DISPLAY ne fait rien du tout (choix de Joseph). L'app affichée absente depuis
+  ABSENCE s alors qu'une autre est là : la surface passe toute seule à l'autre (choix de Joseph), au démarrage aussi.
+- Un seul fil (``run``) touche aux images et à l'appareil ; les autres fils passent par ``poster`` (``("appel", f)`` :
+  ``f()`` sur le fil du cœur, dans l'ordre des messages déjà postés).
 """
 import math
 import queue
 import time
 
-from .image import Image, ID_EXT, ID_MAIN, sysex
+from xtouch_image import sysex                    # code commun (dossier commun du dépôt)
+from xtouch_mode import Mode, Unit  # noqa: F401  (Mode, Unit : importés d'ici par les modes et les tests)
+
 from .mesure import MesureMoteurs
 
 NOTE_SHIFT, NOTE_DISPLAY = 0x46, 0x34      # SHIFT vérifié le 10/11/2026, DISPLAY = NOTE_DISPLAY de XTouch-LV1
@@ -59,63 +65,9 @@ RAPPELS = (0.25, 1.0)                       # s après le dernier ordre moteur d
 RAFRAICHIR = 3.0                            # s : tous les faders du mode affiché renvoyés
 CALME_GESTE = 2.0                           # s sans geste reçu avant qu'un fader soit rafraîchi
 PERTES = 5.0                                # s : relevé des paquets perdus venant des X-Touch
+ABSENCE = 3.0                               # s : app du mode affiché absente -> la surface passe à une autre app
 # Phases annoncées aux modes (``Coeur.surface``, trame E vers l'overlay de XTouch-LV1 0.9.3 : « WAIT 3… READY »)
 PHASES = {"mains": "bascule", "recalcul": "rescan", "moteurs": "rebours"}
-
-
-class Unit:
-    def __init__(self, name, kind):
-        self.name, self.kind = name, kind                 # kind : "main" (X-Touch) ou "ext" (Extender)
-        self.dev_id = ID_MAIN if kind == "main" else ID_EXT
-
-
-class Mode:
-    """Base des modes. Méthodes appelées sur le fil du cœur, sauf mention contraire."""
-    nom, titre = "?", "?"
-
-    def __init__(self):
-        self.core, self.images = None, []
-
-    def attacher(self, core):
-        self.core = core
-        self.images = [Image(u.dev_id) for u in core.units]
-
-    def ecrire(self, unit, msg):
-        """Message d'affichage vers l'unité ``unit`` (fil du cœur)."""
-        self.core.ecrire(self, unit, bytes(msg))
-
-    def ecrire_async(self, unit, msg):
-        """Pareil, depuis un autre fil."""
-        self.core.poster("out", self.nom, unit, bytes(msg))
-
-    def demarrer(self):
-        pass
-
-    def arreter(self):
-        pass
-
-    def entree(self, unit, st, d1, d2, now):
-        pass
-
-    def tick(self, now):
-        pass
-
-    def visible(self, oui, now):
-        pass
-
-    def preparer(self, now):
-        """Bascule vers ce mode : relire l'état de la source (sans rien envoyer à la LV1 / QLC+)."""
-
-    def pret(self, now):
-        """True quand le recalcul demandé par ``preparer`` est fait."""
-        return True
-
-    def assignee(self, unit, note):
-        """True si la touche ``note`` sert dans ce mode : sa LED s'allume tant qu'elle est appuyée (0.3.8)."""
-        return False
-
-    def etat(self):
-        return ""
 
 
 class Coeur:
@@ -143,6 +95,7 @@ class Coeur:
         self.stop_flag = False
         self.mesure = MesureMoteurs(self.units, log)     # journal des faders bougés sans toucher
         self.cause = None                                 # cause des ordres moteur en cours (None = ordre du mode)
+        self.t_absent = None                              # depuis quand l'app du mode affiché est absente
 
     # -- mise en place / commandes (tous fils) --------------------------------------------------------------
     def ajouter(self, mode, actif=False):
@@ -235,8 +188,13 @@ class Coeur:
 
     # -- bascule -------------------------------------------------------------------------------------------
     def suivant(self):
+        """Mode suivant dont l'app est là (None : aucun autre)."""
         i = self.ordre.index(self.actif)
-        return self.ordre[(i + 1) % len(self.ordre)]
+        for k in range(1, len(self.ordre)):
+            nom = self.ordre[(i + k) % len(self.ordre)]
+            if self.modes[nom].disponible():
+                return nom
+        return None
 
     def basculer(self, nom, now, resync=False):
         """Début de la bascule lente (la suite : ``_avancer``, à chaque tour de boucle). ``resync`` : même séquence
@@ -431,9 +389,10 @@ class Coeur:
             self._led_appui(unit, d1, vel)
             if self.bascule is not None:
                 return                                    # gel : tenu / relâché suivi, donné à personne
-            if (vel and d1 == NOTE_DISPLAY and self.units[unit].kind == "main"
-                    and NOTE_SHIFT in self.held[unit] and len(self.ordre) > 1):
-                self.basculer(self.suivant(), now)
+            if vel and d1 == NOTE_DISPLAY and self.units[unit].kind == "main" and NOTE_SHIFT in self.held[unit]:
+                cible = self.suivant()                    # une seule app là : rien (DISPLAY donné à personne)
+                if cible:
+                    self.basculer(cible, now)
                 return
             if vel and d1 == NOTE_SMPTE and self.units[unit].kind == "main" and NOTE_SHIFT in self.held[unit]:
                 self.basculer(self.actif, now, resync=True)
@@ -501,11 +460,17 @@ class Coeur:
             self._up(ev[1], now)
         elif kind == "down":
             self._down(ev[1], now)
+        elif kind == "appel":
+            ev[1]()
         elif kind == "cmd":
             if ev[1] == "stop":
                 self.stop_flag = True
             elif ev[1] == "basculer":
-                self.basculer(ev[2] if len(ev) > 2 and ev[2] else self.suivant(), now)
+                nom = ev[2] if len(ev) > 2 and ev[2] else self.suivant()
+                if nom in self.modes and nom != self.actif and not self.modes[nom].disponible():
+                    self.log("Bascule vers %s demandée : son app n'est pas là, rien" % self.modes[nom].titre)
+                elif nom:
+                    self.basculer(nom, now)
             elif ev[1] == "resync":
                 self.basculer(self.actif, now, resync=True)
 
@@ -522,6 +487,8 @@ class Coeur:
         now = time.monotonic()
         for nom in self.ordre:                            # avant la bascule : le recalcul arrive par tick
             self.modes[nom].tick(now)
+        if self.bascule is None:
+            self._absence(now)
         if self.bascule is not None:
             self._avancer(now)
         elif self.banner_until and now >= self.banner_until:
@@ -532,6 +499,21 @@ class Coeur:
             self.t_pertes = now
             self._noter_pertes()
         self.mesure.tick(now)
+
+    def _absence(self, now):
+        """App du mode affiché absente depuis ABSENCE s, une autre là : la surface passe à l'autre."""
+        if self.actif is None or self.modes[self.actif].disponible():
+            self.t_absent = None
+            return
+        if self.t_absent is None:
+            self.t_absent = now
+            return
+        cible = self.suivant()
+        if cible and now - self.t_absent >= ABSENCE:
+            self.log("%s absent depuis %.0f s : la surface passe à %s"
+                     % (self.modes[self.actif].titre, ABSENCE, self.modes[cible].titre))
+            self.t_absent = None
+            self.basculer(cible, now)
 
     def _renvois(self, now):
         """Rattrapage (ordres récents renvoyés) et rafraîchissement (tous les faders) : paquets perdus en Wi-Fi."""

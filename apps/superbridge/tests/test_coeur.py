@@ -7,11 +7,12 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from sb import coeur  # noqa: E402
 from sb.coeur import Coeur, Mode, Unit  # noqa: E402
 from sb.liaison import LiaisonFausse  # noqa: E402
-from sb.mode_lumiere import ModeLumiere  # noqa: E402
+from mode_essai import Ecran  # noqa: E402
 
 coeur.RAFRAICHIR = 99.0
 coeur.BANNER_SECS = 0.05
@@ -54,7 +55,7 @@ def lcd_text(msgs, off):
 def main():
     li = LiaisonFausse(2)
     core = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], li, log=lambda *a: None)
-    lum, rec = ModeLumiere(ext_a_gauche=True), Enregistreur()
+    lum, rec = Ecran(), Enregistreur()
     core.ajouter(lum)
     core.ajouter(rec)
     for m in core.modes.values():

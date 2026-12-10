@@ -1,4 +1,6 @@
-"""pavjs super bridge — X-Touch + Extender : QLC+ (« Lights ») <-> LV1 (XTouch-LV1) par SHIFT + DISPLAY.
+"""pavjs super bridge (bientôt « Switch ») — X-Touch + Extender : prêtées à XTouch-LV1 (« LV1 ») ou à X-Touch – QLC+
+(« Lights »), bascule par SHIFT + DISPLAY. Depuis 0.5.0 (2026-12-10), le mode Lumière est une app à part (X-Touch –
+QLC+, apps/xtouch-qlcplus) : les deux apps sont jointes de la même façon, par le relais netmidi (sb/mode_relais.py).
 
 Plan, choix et résultats : PLAN.md. Lancement : lancer_superbridge.cmd (ou py -I superbridge.py).
 Icône près de l'horloge : réglages, mode, état, quitter. Réglages dans superbridge.json (un par PC).
@@ -24,11 +26,9 @@ import superhub_client  # noqa: E402  (code commun, rendu visible par sb)
 from sb.coeur import Coeur, Unit  # noqa: E402
 from sb.journal import log, ouvrir  # noqa: E402
 from sb import liaison as L  # noqa: E402
-from sb.mode_lumiere import ModeLumiere  # noqa: E402
-from sb.mode_lv1 import ModeLV1  # noqa: E402
-from sb.qlc import LienQlc  # noqa: E402
+from sb.mode_relais import ModeRelais, TOUCHES_LV1  # noqa: E402
 
-VERSION = "0.4.0"                                # 0.3 : Lumière sur QLC+ ; 0.3.2 : saut de cue fiable ; 0.3.3-0.3.4 : SuperHub ; 0.3.5 : fenêtre devant ; 0.3.6 : bascule lente et sûre (gel, mains, recalcul, moteurs), garde moteur, moteurs rattrapés et rafraîchis ; 0.3.7 : compte à rebours de la bascule, aussi dans l'overlay de XTouch-LV1 (0.9.3) ; 0.3.8 : LED allumée tant qu'une touche assignée est appuyée ; 0.3.9 : réinitialisation (SHIFT + SMPTE/BEATS, action Resync) ; 0.4.0 : X-Touch en USB ou en réseau, au choix par surface
+VERSION = "0.5.0"                                # 0.3 : Lumière sur QLC+ ; 0.3.2 : saut de cue fiable ; 0.3.3-0.3.4 : SuperHub ; 0.3.5 : fenêtre devant ; 0.3.6 : bascule lente et sûre (gel, mains, recalcul, moteurs), garde moteur, moteurs rattrapés et rafraîchis ; 0.3.7 : compte à rebours de la bascule, aussi dans l'overlay de XTouch-LV1 (0.9.3) ; 0.3.8 : LED allumée tant qu'une touche assignée est appuyée ; 0.3.9 : réinitialisation (SHIFT + SMPTE/BEATS, action Resync) ; 0.4.0 : X-Touch en USB ou en réseau, au choix par surface ; 0.5.0 : Lumière = app X-Touch – QLC+ (relais 9311), bascule seulement vers une app présente, et automatique si l'app affichée s'arrête
 MUTEX_COEUR ="Local\\pavjs_superbridge_coeur"
 
 
@@ -47,7 +47,7 @@ class App:
         self.cfg = config.charger(self.chemin)
         self.ui = queue.Queue()
         self.core = self.liaison = self.annonce = self.thread = None
-        self.tray = self.bandeau = None
+        self.tray = None
         self.relancer = False
         self.t_fin = time.monotonic() + a.seconds if a.seconds else None
 
@@ -96,13 +96,15 @@ class App:
             log("%s %s:%d (depuis %s)" % (d["name"], d["ip"], d["port"], via))
         self.liaison = L.construire(devices, bind_ip=bind, log=log)
         self.core = Coeur([Unit(d["name"], d["kind"]) for d in devices], self.liaison, log=log)
-        lien = LienQlc(cfg["qlc"]["ip"], cfg["qlc"]["port"], log=log)
-        self.core.ajouter(ModeLumiere(ext_a_gauche=x["ext_a_gauche"], lien=lien, log=log))
-        self.core.ajouter(ModeLV1(cfg["lv1"]["ip"], cfg["lv1"]["port"], log=log))
+        extra = {"ext_a_gauche": x["ext_a_gauche"]}       # côté de l'Extender, pour la disposition des apps
+        self.core.ajouter(ModeRelais("lumiere", "LIGHTS", "X-Touch - QLC+", cfg["lumiere"]["ip"], cfg["lumiere"]["port"],
+                                     extra=extra, log=log))
+        self.core.ajouter(ModeRelais("lv1", "LV1", "XTouch-LV1", cfg["lv1"]["ip"], cfg["lv1"]["port"],
+                                     touches=TOUCHES_LV1, extra=extra, log=log))
         self.core.actif = cfg["mode_depart"]
         fd = cfg["fenetre_devant"]
         if fd["actif"]:                                   # 0.3.5 : fenêtre LV1 / QLC+ au premier plan à la bascule
-            from sb import fenetres
+            import fenetres_win as fenetres               # code commun
 
             def devant(nom):
                 if fd.get(nom):
@@ -144,7 +146,7 @@ class App:
         details += [("LV1", lv1.etat()), ("Lights", lum.etat())]
         mode = "LV1" if self.core.actif == "lv1" else "Lights"
         n = len(self.core.units)
-        tout = en_ligne == n and lv1.connecte and lum.en_ligne
+        tout = en_ligne == n and self.core.modes[self.core.actif].connecte    # (une seule app lancée : normal)
         return ("vert" if tout else "orange",
                 "Mode %s · %d/%d surfaces connected" % (mode, en_ligne, n), details)
 
@@ -206,12 +208,6 @@ class App:
                     return
         except queue.Empty:
             pass
-        if self.bandeau and self.core:
-            try:
-                self.bandeau.maj(self.core.surface)
-            except Exception as e:                        # noqa: BLE001 — jamais bloquant pour la surface
-                log("Bandeau à l'écran : %r (coupé)" % e)
-                self.bandeau = None
         if self.annonce and self.core and self.annonce.plus_ancien():
             a = self.annonce.plus_ancien()
             log("Un cœur plus ancien est apparu sur %s : celui-ci rend les X-Touch." % a["host"])
@@ -232,13 +228,6 @@ class App:
         self.root = tk.Tk()
         self.root.withdraw()
         ok = not err and self.demarrer_coeur()
-        if ok and self.cfg["bandeau_ecran"]:              # 0.3.7 : bandeau sur QLC+ pendant la bascule vers la lumière
-            from sb import bandeau, fenetres
-            exe = self.cfg["fenetre_devant"].get("lumiere") or "qlcplus5.exe"
-            try:
-                self.bandeau = bandeau.BandeauEcran(self.root, lambda: fenetres.rect_de(exe), log=log)
-            except Exception as e:                        # noqa: BLE001 — jamais bloquant pour la surface
-                log("Bandeau à l'écran impossible : %r" % e)
         # SuperHub : arrêt propre sur son ordre (comme Quit : écrans des X-Touch effacés) et état envoyé chaque seconde
         superhub_client.ecouter_arret("superbridge", lambda: self.ui.put("quitter"))
         self.hub = superhub_client.Rapporteur("superbridge")
@@ -290,7 +279,7 @@ def aide_usb(port):
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--usb-aide":
         return aide_usb(int(sys.argv[2]))
-    ap = argparse.ArgumentParser(description="pavjs super bridge (X-Touch + Extender : QLC+ <-> LV1).")
+    ap = argparse.ArgumentParser(description="pavjs super bridge (X-Touch + Extender : X-Touch – QLC+ <-> XTouch-LV1).")
     ap.add_argument("--config", help="fichier de réglages (défaut : superbridge.json à côté du script)")
     ap.add_argument("--sans-icone", action="store_true", help="pas d'icône près de l'horloge")
     ap.add_argument("--seconds", type=float, default=0, help="arrêt automatique après N s (essais)")

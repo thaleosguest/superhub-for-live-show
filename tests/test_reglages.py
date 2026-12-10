@@ -106,6 +106,26 @@ if os.path.isdir(os.path.join(SB, "sb")):
 else:
     print("(super bridge absent : partie 3 sautée)")
 
+# 3 bis. X-Touch – QLC+ (2026-12-10) : page QLC+ (xtouch_qlcplus.json), reprise de superbridge.json à côté
+from superhub.reglages import PageQlc  # noqa: E402
+xq_dossier = os.path.join(tmp, "installe", "xtouch-qlcplus")
+shutil.copytree(os.path.join(M.XQ_SOURCES, "xq"), os.path.join(xq_dossier, "xq"),
+                ignore=shutil.ignore_patterns("__pycache__"))
+os.makedirs(os.path.join(tmp, "installe", "superbridge"))
+with open(os.path.join(tmp, "installe", "superbridge", "superbridge.json"), "w", encoding="utf-8") as f:
+    json.dump({"qlc": {"ip": "10.0.0.5", "port": 9998}, "bandeau_ecran": False}, f)
+dq = dict([x for x in M.definitions() if x["id"] == "xtouch-qlcplus"][0], cwd=xq_dossier)
+pq = PageQlc(M.Module(dq, tmp, print))
+check("qlc : repris du super bridge", pq.cfg is not None and pq.ip.text() == "10.0.0.5" and pq.port.value() == 9998
+      and not pq.bandeau.isChecked())
+pq.ip.setText("10.0.0.6")
+pq.appliquer(reg)
+cq = json.load(open(os.path.join(xq_dossier, "xtouch_qlcplus.json"), encoding="utf-8"))
+check("qlc : écrit", cq["qlc"] == {"ip": "10.0.0.6", "port": 9998} and cq["bandeau_ecran"] is False
+      and cq["relais"]["port"] == 9311)
+pq.ip.setText("10.0.0.300")
+check("qlc : IP refusée", any("10.0.0.300" in e for e in pq.valider()))
+
 # 4. page pxr : config.yaml dans un faux %APPDATA%, commentaires gardés, adresses récentes
 from superhub import profils, yamlligne as Y  # noqa: E402
 from superhub.reglages import PagePxr, PageXTouch  # noqa: E402
@@ -164,7 +184,7 @@ check("xtouch : retour en local", "--reaper" not in a2 and "--pilote" not in a2 
 # 6. profils : instantané puis rappel (modules actifs, super bridge, Arena)
 if os.path.isdir(os.path.join(SB, "sb")):
     reg2 = config.defaut()                         # le dossier de test passe par les réglages du hub, comme en vrai
-    reg2["modules"] = {"superbridge": {"cwd": dossier}}
+    reg2["modules"] = {"superbridge": {"cwd": dossier}, "xtouch-qlcplus": {"cwd": xq_dossier}}
     g = M.Gestionnaire(M.definitions(reg2), tmp, print)
     p1 = profils.capturer(reg2, g)
     check("profil : capturé", p1["pxr"]["host"] == "127.0.0.1" and p1["superbridge"]["mode_depart"] == "lv1"
@@ -180,6 +200,19 @@ if os.path.isdir(os.path.join(SB, "sb")):
           and g.par_id["pxr"].actif is False and reg2["modules"]["pxr"]["actif"] is False)
     check("profil : changés", changes == ["pxr", "superbridge"])
     check("profil : rien à refaire", profils.appliquer(p2, reg2, g) == [])
+    check("profil : QLC+ capturé", p1["xtouch-qlcplus"]["qlc"]["ip"] == "10.0.0.6")
+    # profil d'avant X-Touch – QLC+ : QLC+ dans « superbridge », pas de clé « lumiere »
+    p3 = json.loads(json.dumps(p2))
+    del p3["xtouch-qlcplus"]
+    p3["superbridge"]["qlc"] = {"ip": "10.0.0.7", "port": 9999}
+    p3["superbridge"].pop("lumiere")
+    p3["superbridge"]["mode_depart"] = "lv1"
+    changes = profils.appliquer(p3, reg2, g)
+    cq = json.load(open(os.path.join(xq_dossier, "xtouch_qlcplus.json"), encoding="utf-8"))
+    cfg = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))
+    check("profil ancien : QLC+ repris", cq["qlc"] == {"ip": "10.0.0.7", "port": 9999} and cfg["mode_depart"] == "lv1"
+          and cfg["lumiere"]["port"] == 9311 and "qlc" not in cfg)
+    check("profil ancien : changés", changes == ["superbridge", "xtouch-qlcplus"])
 
 # 7. actions (contrat v2) : le libellé part avec l'état, le signal du hub appelle la fonction
 import superhub_client  # noqa: E402

@@ -4,6 +4,8 @@
   dépendance (super bridge : ``sb/config.py``, ``sb/cartes.py`` chargés depuis son dossier) → mêmes valeurs par
   défaut, mêmes contrôles que sa propre fenêtre.
 - Onglet « Program » : exe, arguments, dossier de lancement → remplacements dans ``superhub.json``.
+- Apps X-Touch (XTouch-LV1, X-Touch – QLC+) : onglet « X-Touch » en plus, le même pour les deux = réglages de Switch
+  (superbridge.json : surfaces, réseau / USB, côté de l'Extender…) ; Switch redémarré s'ils changent et qu'il tourne.
 Textes d'écran en anglais (choix de Joseph), code en français.
 """
 import copy
@@ -107,14 +109,14 @@ class PageProgramme(QWidget):
             self.mod.d["exe"] = M._x(defaut["exe"])
 
 
-# ── page du super bridge (superbridge.json) ───────────────────────────────────────────────────────────────────────
+# ── onglet « X-Touch » des apps X-Touch : réglages de Switch (superbridge.json) ──────────────────────────────────
 class PageSuperBridge(QWidget):
-    titre = "Super Bridge"
+    titre = "X-Touch"
     AUTO_TXT = "Automatic (Windows route)"
 
     def __init__(self, mod):
         super().__init__()
-        self.mod = mod
+        self.mod, self.change = mod, False                 # mod : Switch (module sans carte)
         dossier = mod.d.get("cwd") or M.SB_SOURCES
         self.chemin = self._fichier(mod.d.get("cmd") or [], dossier)
         v = QVBoxLayout(self)
@@ -124,7 +126,7 @@ class PageSuperBridge(QWidget):
             self.cfg = self.C["charger"](self.chemin)
         except (OSError, ValueError, KeyError) as e:
             self.cfg = None
-            v.addWidget(QLabel("Super bridge settings can't be read:\n%s" % e))
+            v.addWidget(QLabel("X-Touch settings can't be read:\n%s" % e))
             return
         self.cartes = self.K["lister"]()
         self.ch = {}
@@ -191,10 +193,10 @@ class PageSuperBridge(QWidget):
         gl.addWidget(self.depart, r + 2, 2)
         v.addWidget(g)
 
-        g2 = QGroupBox("Software")
+        g2 = QGroupBox("X-Touch apps (relay: PC and port where each app waits for the X-Touch)")
         f2 = QGridLayout(g2)
-        for row, (cle, texte) in enumerate((("lv1", "XTouch-LV1 (relay host, PC of the LV1)"),
-                                            ("qlc", "QLC+ web access (-w)"))):
+        for row, (cle, texte) in enumerate((("lv1", "XTouch-LV1 (PC of the LV1)"),
+                                            ("lumiere", "X-Touch – QLC+"))):
             ip = QLineEdit(str(self.cfg[cle]["ip"]))
             port = QSpinBox()
             port.setRange(1, 65535)
@@ -269,7 +271,7 @@ class PageSuperBridge(QWidget):
         cfg["xtouch"]["carte"] = self.carte.currentData()
         cfg["xtouch"]["ext_a_gauche"] = self.ext_gauche.isChecked()
         cfg["mode_depart"] = self.depart.currentData()
-        for cle in ("lv1", "qlc"):
+        for cle in ("lv1", "lumiere"):
             ip, port = self.ch[cle]
             cfg[cle]["ip"], cfg[cle]["port"] = ip.text().strip(), port.value()
         cfg["verrou"]["pairs"] = [p.strip() for p in self.pairs.text().split(",") if p.strip()]
@@ -285,6 +287,69 @@ class PageSuperBridge(QWidget):
         if self.cfg is not None:
             cfg = self.lire()
             if cfg != self.cfg:
+                self.C["enregistrer"](self.chemin, cfg)
+                self.cfg, self.change = cfg, True
+
+
+# ── page de X-Touch – QLC+ (xtouch_qlcplus.json) ───────────────────────────────────────────────────────────────────
+class PageQlc(QWidget):
+    titre = "QLC+"
+
+    def __init__(self, mod):
+        super().__init__()
+        self.mod = mod
+        dossier = mod.d.get("cwd") or M.XQ_SOURCES
+        cmd = mod.d.get("cmd") or []
+        self.chemin = cmd[cmd.index("--config") + 1] if "--config" in cmd and cmd.index("--config") + 1 < len(cmd) \
+            else os.path.join(dossier, "xtouch_qlcplus.json")
+        v = QVBoxLayout(self)
+        try:
+            self.C = runpy.run_path(os.path.join(dossier, "xq", "config.py"))
+            ancien = os.path.join(os.path.dirname(dossier), "superbridge", "superbridge.json")
+            self.cfg = self.C["charger"](self.chemin, ancien)
+        except (OSError, ValueError, KeyError) as e:
+            self.cfg = None
+            v.addWidget(QLabel("X-Touch – QLC+ settings can't be read:\n%s" % e))
+            return
+        g = QGroupBox("QLC+ web access (QLC+ started with -w)")
+        f = QGridLayout(g)
+        self.ip = QLineEdit(str(self.cfg["qlc"]["ip"]))
+        self.port = QSpinBox()
+        self.port.setRange(1, 65535)
+        self.port.setValue(int(self.cfg["qlc"]["port"]))
+        f.addWidget(QLabel("Address"), 0, 0)
+        f.addWidget(self.ip, 0, 1)
+        f.addWidget(self.port, 0, 2)
+        v.addWidget(g)
+        g2 = QGroupBox("On SHIFT + DISPLAY (mode switch)")
+        f2 = QGridLayout(g2)
+        self.bandeau = QCheckBox("Countdown banner over the QLC+ window (LIGHTS - DON'T TOUCH - 3… READY)")
+        self.bandeau.setChecked(bool(self.cfg["bandeau_ecran"]))
+        f2.addWidget(self.bandeau, 0, 0, 1, 2)
+        f2.addWidget(QLabel("QLC+ program"), 1, 0)
+        self.exe = QLineEdit(str(self.cfg["fenetre_qlc"]))
+        self.exe.setPlaceholderText("e.g. qlcplus5.exe")
+        f2.addWidget(self.exe, 1, 1)
+        v.addWidget(g2)
+        fichier = QLabel("File: %s" % self.chemin)
+        fichier.setObjectName("role")
+        v.addWidget(fichier)
+        v.addStretch(1)
+
+    def lire(self):
+        cfg = copy.deepcopy(self.cfg)
+        cfg["qlc"]["ip"], cfg["qlc"]["port"] = self.ip.text().strip(), self.port.value()
+        cfg["bandeau_ecran"] = self.bandeau.isChecked()
+        cfg["fenetre_qlc"] = self.exe.text().strip() or "qlcplus5.exe"
+        return cfg
+
+    def valider(self):
+        return ["settings can't be read"] if self.cfg is None else self.C["verifier"](self.lire())
+
+    def appliquer(self, _reglages):
+        if self.cfg is not None:
+            cfg = self.lire()
+            if cfg != self.cfg or not os.path.exists(self.chemin):
                 self.C["enregistrer"](self.chemin, cfg)
                 self.cfg = cfg
 
@@ -829,7 +894,7 @@ class PageReaper(QWidget):
         reglages["reaper_lv1_pc"] = self.ips.text().strip()
 
 
-PAGES = {"superbridge": PageSuperBridge, "pxr": PagePxr, "xtouch": PageXTouch, "gainrecall": PageGainRecall,
+PAGES = {"xtouch-qlcplus": PageQlc, "pxr": PagePxr, "xtouch": PageXTouch, "gainrecall": PageGainRecall,
          "reaper": PageReaper}
 
 
@@ -846,6 +911,10 @@ class FenetreReglages(QDialog):
         self.pages = []
         if mod.id in PAGES:
             self.pages.append(PAGES[mod.id](mod))
+        self.sw = fen.g.switch_de(mod)                     # app X-Touch : onglet « X-Touch » (réglages de Switch)
+        self.page_xt = PageSuperBridge(self.sw) if self.sw is not None else None
+        if self.page_xt is not None:
+            self.pages.append(self.page_xt)
         prog = PageProgramme(mod)
         for p in self.pages:
             if hasattr(p, "lier"):
@@ -881,8 +950,13 @@ class FenetreReglages(QDialog):
             QMessageBox.critical(self, "Settings", "Could not save:\n%s" % e)
             return
         self.fen.enregistrer()
+        ids = {self.mod.id} if relancer else set()
+        if self.page_xt is not None and self.page_xt.change and self.sw.en_marche():
+            ids.add(self.sw.id)                            # X-Touch changée : Switch la reprend à son redémarrage
         self.fen.journal.ecrire("%s : réglages enregistrés%s." % (self.mod.d["nom"],
-                                                                   ", redémarrage" if relancer else ""))
-        if relancer:
+                                                                   ", redémarrage" if ids else ""))
+        if ids == {self.mod.id}:
             self.fen.g.redemarrer(self.mod.id)
+        elif ids:
+            self.fen.g.redemarrer_plusieurs(ids)
         self.accept()

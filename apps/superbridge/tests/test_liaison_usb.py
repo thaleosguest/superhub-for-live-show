@@ -11,12 +11,13 @@ import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from sb import config  # noqa: E402
 from sb import liaison as L  # noqa: E402
 from sb import usb_aide  # noqa: E402
 from sb.coeur import Coeur, Unit  # noqa: E402
-from sb.mode_lumiere import ModeLumiere  # noqa: E402
+from mode_essai import Ecran  # noqa: E402
 
 ok = True
 
@@ -139,7 +140,7 @@ li = L.construire(devices, log=journal.append, lancer=lambda port: Aide(w, port,
 check("tout en USB : LiaisonUsb seule", isinstance(li, L.LiaisonUsb))
 rapide(li)
 core = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], li, log=SILENCE)
-core.ajouter(ModeLumiere())
+core.ajouter(Ecran())
 core.actif = "lumiere"
 core.modes["lumiere"].demarrer()
 core.modes["lumiere"].visible(True, time.monotonic())
@@ -223,7 +224,7 @@ journal = []
 lv = rapide(L.LiaisonUsb([{"kind": "main", "name": "X-TOUCH"}, {"kind": "ext", "name": "X-TOUCH-EXT"}],
                          log=journal.append, presents=lambda: None, faux=True))
 core = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], lv, log=SILENCE)
-core.ajouter(ModeLumiere())
+core.ajouter(Ecran())
 core.actif = "lumiere"
 core.modes["lumiere"].demarrer()
 core.modes["lumiere"].visible(True, time.monotonic())
@@ -245,7 +246,7 @@ lu = rapide(L.LiaisonUsb([{"name": "X-TOUCH-EXT", "kind": "ext"}], log=SILENCE,
                          lancer=lambda port: Aide(w, port, lances), presents=lambda: None))
 mix = L.LiaisonMixte([(fausse, [0]), (lu, [1])], ["X-TOUCH", "X-TOUCH-EXT"])
 core = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], mix, log=SILENCE)
-core.ajouter(ModeLumiere())
+core.ajouter(Ecran())
 core.actif = "lumiere"
 core.modes["lumiere"].demarrer()
 core.modes["lumiere"].visible(True, time.monotonic())

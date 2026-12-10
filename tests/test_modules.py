@@ -95,6 +95,30 @@ g.arreter_tous()
 check("tout arrêter", attendre(lambda: not g.occupe(), 20) and a.etat == M.ARRETE and b.etat == M.ARRETE)
 check("global gris", g.etat_global() == "gris")
 
+# 6 bis. Switch (2026-12-10) : démarré avec la 1re app X-Touch, gardé tant qu'une tourne, arrêté après la dernière ;
+# sans carte, pas lancé seul par « Start all »
+dx, dq, dsw = faux("x1", propre=True), faux("x2", propre=True), faux("sw", propre=True)
+dx["switch"] = dq["switch"] = "sw"
+dsw["cache"] = True
+g2 = M.Gestionnaire([dx, dq, dsw], sorties, journal.append)
+x1, x2, sw = g2.modules
+fini = lambda: attendre(lambda: not g2.occupe(), 20)  # noqa: E731
+g2.demarrer("x1")
+check("Switch démarré avec la 1re app", fini() and attendre(lambda: (g2.rafraichir(), sw.en_marche())[1])
+      and x1.attendre_demarrage(8) == M.MARCHE)
+g2.demarrer("x2")
+check("2e app : Switch pas relancé", fini() and x2.attendre_demarrage(8) == M.MARCHE
+      and sum("sw : lancé" in l for l in journal) == 1)
+g2.arreter("x1")
+check("une app reste : Switch gardé", fini() and x1.etat == M.ARRETE and sw.en_marche())
+g2.arreter("x2")
+check("plus d'app : Switch arrêté", fini() and x2.etat == M.ARRETE and sw.etat == M.ARRETE)
+x2.d["actif"] = False
+g2.demarrer_tous(delai=8)
+check("Start all : Switch avec l'app, pas seul", fini() and x1.etat == M.MARCHE and sw.en_marche() and x2.proc is None)
+g2.arreter_tous()
+check("Stop all : Switch arrêté aussi", fini() and sw.etat == M.ARRETE and x1.etat == M.ARRETE)
+
 # 7. lancement impossible : état « error » avec la raison
 d = faux("d")
 d["cmd"] = [os.path.join(sorties, "absent.exe")]
@@ -106,7 +130,11 @@ defs = M.definitions({"modules": {"xtouch": {"actif": False, "cmd": ["x.exe", "-
 x = next(d for d in defs if d["id"] == "xtouch")
 check("remplacement", x["cmd"] == ["x.exe", "--attendre"] and x["actif"] is False)
 check("%LOCALAPPDATA% développé", "%" not in defs[0]["cmd"][0] and defs[0]["cmd"][0].endswith("XM32_Gain_Recall_LV1.exe"))
-check("ordre de démarrage", [d["id"] for d in defs] == ["gainrecall", "reaper", "xtouch", "superbridge", "pxr"])
+check("ordre de démarrage", [d["id"] for d in defs] == ["gainrecall", "reaper", "xtouch", "xtouch-qlcplus",
+                                                       "superbridge", "pxr"])
+check("Switch : sans carte, prête la X-Touch aux deux apps",
+      [d["id"] for d in defs if d.get("cache")] == ["superbridge"]
+      and [d["id"] for d in defs if d.get("switch") == "superbridge"] == ["xtouch", "xtouch-qlcplus"])
 
 # 9. fermeture « comme la croix » (REAPER LV1) : WM_CLOSE à la fenêtre ; sans « forcer », jamais d'arrêt forcé
 FENETRE = ("import tkinter as tk, sys\n"
@@ -147,8 +175,9 @@ if os.path.exists(PING) and not winproc.pids_nom(PING):
         winproc.tuer_arbre(pid)
 demo = {x["id"]: x for x in M.definitions_demo(sys.executable, ICI)}
 check("démo : aucune vraie application", all(not x.get("compagnon") for x in demo.values()))
-check("compagnons par défaut", M.definitions()[3]["compagnon"]["args"][0] == "-w"
-      and M.definitions()[4]["compagnon"]["actif"] is False)
+par_id = {x["id"]: x for x in M.definitions()}
+check("compagnons par défaut", par_id["xtouch-qlcplus"]["compagnon"]["args"][0] == "-w"
+      and par_id["pxr"]["compagnon"]["actif"] is False and "compagnon" not in par_id["superbridge"])
 
 # 10. SuperHub installé : modules dans <racine>\modules\…, XTouch-LV1 en relais
 inst = {d["id"]: d for d in M.defauts_installes(r"C:\SH")}
@@ -156,6 +185,9 @@ check("installé : xtouch", inst["xtouch"]["cmd"][0] == r"C:\SH\modules\xtouch-l
       and "--sans-usb" in inst["xtouch"]["cmd"] and inst["xtouch"]["exe"] == inst["xtouch"]["cmd"][0])
 check("installé : super bridge exe", inst["superbridge"]["cmd"] == [r"C:\SH\modules\superbridge\SuperBridge.exe"]
       and inst["superbridge"]["journal"] == [r"C:\SH\modules\superbridge\journaux\*.txt"])
+check("installé : X-Touch – QLC+ exe",
+      inst["xtouch-qlcplus"]["cmd"] == [r"C:\SH\modules\xtouch-qlcplus\XTouch-QLCplus.exe"]
+      and inst["xtouch-qlcplus"]["cwd"] == r"C:\SH\modules\xtouch-qlcplus")
 check("installé : REAPER inchangé", inst["reaper"]["cmd"][0].endswith(r"REAPER LV1\reaper.exe"))
 
 # 11. programmes lancés par le hub compilé : PATH sans ses dossiers, variables de PyInstaller retirées (2026-12-09)

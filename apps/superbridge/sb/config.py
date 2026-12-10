@@ -3,6 +3,8 @@
 « carte » = nom Windows de la carte réseau (ex. « Tailscale », « Ethernet ») ou « auto » (route de Windows).
 0.4.0 : par surface, « liaison » = « reseau » (RTP-MIDI, ip / port) ou « usb » (branchée sur ce PC ; « usb_port » = bout du
 nom du port MIDI Windows, vide = trouvé tout seul). Absent (anciens réglages) = réseau.
+2026-12-10 (Switch) : « lv1 » / « lumiere » = hôtes du relais de XTouch-LV1 (9310) et de X-Touch – QLC+ (9311). QLC+
+(« qlc ») et le bandeau sur QLC+ (« bandeau_ecran ») sont passés aux réglages de X-Touch – QLC+ (ignorés ici).
 """
 import copy
 import ipaddress
@@ -24,12 +26,10 @@ DEFAUT = {
         ],
     },
     "lv1": {"ip": "127.0.0.1", "port": 9310},
-    "qlc": {"ip": "127.0.0.1", "port": 9999},
+    "lumiere": {"ip": "127.0.0.1", "port": 9311},
     "verrou": {"port": 9319, "pairs": []},
     # 0.3.5 : à chaque bascule, la fenêtre du mode au premier plan (exe du programme ; vide = rien pour ce mode)
     "fenetre_devant": {"actif": True, "lv1": "eMotion LV1.exe", "lumiere": "qlcplus5.exe"},
-    # 0.3.7 : bandeau « LIGHTS - DON'T TOUCH - 3… READY » en haut de la fenêtre de QLC+ pendant la bascule (sb/bandeau.py)
-    "bandeau_ecran": True,
 }
 
 
@@ -84,7 +84,7 @@ def verifier(cfg):
             continue
         ip_ok(d["name"], d["ip"])
         port_ok(d["name"], d["port"])
-    for k in ("lv1", "qlc"):
+    for k in ("lv1", "lumiere"):
         ip_ok(k.upper(), cfg[k]["ip"])
         port_ok(k.upper(), cfg[k]["port"])
     for ip in cfg["verrou"]["pairs"]:

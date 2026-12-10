@@ -9,6 +9,9 @@ Chaque module est décrit par un dictionnaire (valeurs par défaut ci-dessous, r
 - ``arret`` : arrêt propre avant l'arrêt forcé — ``{"http_post": url}`` ou ``{"evenement": nom}`` ; sans arrêt propre
   connu (super bridge, XTouch-LV1 en H1), arrêt forcé de l'arbre de processus (H2 leur donnera un arrêt propre) ;
 - ``journal`` : fichiers de journal (motifs glob), le plus récent est ouvert par le bouton « Log ».
+- ``switch`` (apps X-Touch, 2026-12-10) : id du module qui leur prête la X-Touch (Switch, ex-super bridge) ; il est
+  démarré avec la 1re d'entre elles et arrêté après la dernière. ``cache`` : module sans carte (Switch).
+  ``actions_switch`` : actions de Switch montrées sur la carte de l'app (afficher l'app sur la X-Touch, resync).
 """
 import copy
 import glob
@@ -26,8 +29,10 @@ PROGRAMS = r"%LOCALAPPDATA%\Programs"
 # Hub lancé depuis les sources : le code des apps est dans le même dépôt (apps\<app>)
 APPS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apps")
 SB_SOURCES = os.path.join(APPS, "superbridge")
+XQ_SOURCES = os.path.join(APPS, "xtouch-qlcplus")
 
-# Ordre = ordre de démarrage (Gain Recall avant XTouch-LV1 qui le lit, XTouch-LV1 avant le relais du super bridge).
+# Ordre = ordre de démarrage (Gain Recall avant XTouch-LV1 qui le lit) ; Switch après les apps X-Touch (arrêté avant
+# elles par « Stop all » : il efface les écrans des X-Touch).
 DEFAUTS = [
     {
         "id": "gainrecall",
@@ -69,12 +74,32 @@ DEFAUTS = [
         "journal": [PROGRAMS + r"\XTouch-LV1\xtouch_journal_*.txt"],
         "compagnon": {"nom": "eMotion LV1", "actif": True,
                       "exe": r"C:\Program Files (x86)\Waves\eMotion LV1\eMotion LV1.exe", "args": []},
+        "switch": "superbridge",
+        "actions_switch": [["lv1", "X-Touch: show the LV1 (SHIFT + DISPLAY)"], ["resync", "X-Touch: resync"]],
         "admin": True,
+    },
+    {
+        "id": "xtouch-qlcplus",
+        "nom": "X-Touch – QLC+",
+        "role": "X-Touch + Extender as a QLC+ lighting console (executors, cue list)",
+        "cmd": ["py", "-I", os.path.join(XQ_SOURCES, "xtouch_qlcplus.py")],
+        "cwd": XQ_SOURCES,
+        "exe": "",
+        "ligne": "xtouch_qlcplus.py",
+        "detect": {"mutex": "Local\\pavjs_xtouch_qlcplus"},
+        "arret": {"evenement": "Local\\superhub-xtouch-qlcplus-quit"},
+        "journal": [os.path.join(XQ_SOURCES, "journaux", "*.txt")],
+        # Application ouverte au Start si elle ne tourne pas (jamais fermée par le hub) : QLC+ avec l'accès web (-w)
+        "compagnon": {"nom": "QLC+", "actif": True, "exe": r"C:\QLC+5\qlcplus5.exe",
+                      "args": ["-w", "-o", r"C:\superbridge\qlcplus\pavjs_SyncTest_portable.qxw"]},
+        "switch": "superbridge",
+        "actions_switch": [["lumiere", "X-Touch: show QLC+ (SHIFT + DISPLAY)"], ["resync", "X-Touch: resync"]],
+        "admin": False,
     },
     {
         "id": "superbridge",
         "nom": "Super Bridge",
-        "role": "X-Touch switches LV1 / QLC+ lights (SHIFT + DISPLAY)",
+        "role": "Lends the X-Touch to the X-Touch apps (SHIFT + DISPLAY); started and stopped with them",
         "cmd": ["py", "-I", os.path.join(SB_SOURCES, "superbridge.py")],
         "cwd": SB_SOURCES,
         "exe": "",
@@ -82,9 +107,7 @@ DEFAUTS = [
         "detect": {"mutex": "Local\\pavjs_superbridge_coeur"},
         "arret": {"evenement": "Local\\superhub-superbridge-quit"},      # contrat « mode hub » (H2)
         "journal": [os.path.join(SB_SOURCES, "journaux", "*.txt")],
-        # Application ouverte au Start si elle ne tourne pas (jamais fermée par le hub) : QLC+ avec l'accès web (-w)
-        "compagnon": {"nom": "QLC+", "actif": True, "exe": r"C:\QLC+5\qlcplus5.exe",
-                      "args": ["-w", "-o", r"C:\superbridge\qlcplus\pavjs_SyncTest_portable.qxw"]},
+        "cache": True,
         "admin": False,
     },
     {
@@ -111,6 +134,7 @@ MODULES_INSTALLES = {
                # relais du super bridge, Gain Recall et REAPER LV1 lancés par le hub
                ["--clic-lv1", "--attendre", "--sans-usb", "--sans-recherche", "--rtpmidi", "aucun",
                 "--sans-gain-recall", "--sans-reaper-lv1"], "xtouch_journal_*.txt"),
+    "xtouch-qlcplus": ("xtouch-qlcplus", "XTouch-QLCplus.exe", [], r"journaux\*.txt"),
     "superbridge": ("superbridge", "SuperBridge.exe", [], r"journaux\*.txt"),
     "pxr": ("pxr", "PushXTouchResolume.exe", [], None),
 }
@@ -496,18 +520,41 @@ class Gestionnaire:
         self._fil.start()
         return True
 
+    # -- Switch : prête la X-Touch aux apps X-Touch, démarré avec la 1re, arrêté après la dernière ---------------
+    def switch_de(self, m):
+        return self.par_id.get(m.d.get("switch") or "")
+
+    def _avec_switch(self, m):
+        """Démarre ``m`` ; d'abord son Switch s'il ne tourne pas (fil des actions)."""
+        sw = self.switch_de(m)
+        if sw is not None and not sw.en_marche():
+            sw.demarrer()
+        return m.demarrer()
+
+    def _switch_seul(self, sw):
+        """Arrête Switch quand plus aucune app X-Touch ne tourne (fil des actions)."""
+        if sw is not None and sw.en_marche() and not any(
+                x.d.get("switch") == sw.id and x.en_marche() for x in self.modules):
+            self.log("%s : plus d'app X-Touch, arrêt." % sw.d["nom"])
+            sw.arreter()
+
     def demarrer(self, mid):
-        return self._lancer_fil(lambda: self.par_id[mid].demarrer(), "demarrer-" + mid)
+        return self._lancer_fil(lambda: self._avec_switch(self.par_id[mid]), "demarrer-" + mid)
 
     def arreter(self, mid):
-        return self._lancer_fil(self.par_id[mid].arreter, "arreter-" + mid)
+        m = self.par_id[mid]
+
+        def suite():
+            m.arreter()
+            self._switch_seul(self.switch_de(m))
+        return self._lancer_fil(suite, "arreter-" + mid)
 
     def redemarrer(self, mid):
         m = self.par_id[mid]
 
         def suite():
             m.arreter()
-            m.demarrer()
+            self._avec_switch(m)
         return self._lancer_fil(suite, "redemarrer-" + mid)
 
     def redemarrer_plusieurs(self, ids):
@@ -516,7 +563,7 @@ class Gestionnaire:
             for m in self.modules:
                 if m.id in ids and m.en_marche():
                     m.arreter()
-                    m.demarrer()
+                    self._avec_switch(m)
                     m.attendre_demarrage(15.0)
         return self._lancer_fil(suite, "redemarrer-profil")
 
@@ -524,7 +571,7 @@ class Gestionnaire:
         def suite():
             self.log("Démarrage des modules actifs.")
             for m in self.modules:
-                if m.actif and m.demarrer():
+                if m.actif and not m.d.get("cache") and self._avec_switch(m):
                     m.attendre_demarrage(delai)
         return self._lancer_fil(suite, "demarrer-tous")
 
@@ -534,14 +581,19 @@ class Gestionnaire:
             for m in reversed(self.modules):
                 if not seulement_actifs or m.actif:
                     m.arreter()
+            for m in self.modules:                         # Switch d'une app restée en marche (désactivée)
+                if m.d.get("cache"):
+                    self._switch_seul(m)
         return self._lancer_fil(suite, "arreter-tous")
 
     def etat_global(self):
         """'vert' : tous les modules actifs tournent ; 'orange' : certains ; 'rouge' : un plantage ; 'gris' : aucun."""
-        actifs = [m for m in self.modules if m.actif]
+        actifs = [m for m in self.modules if m.actif and not m.d.get("cache")]
         niveaux = [(m.rapport() or {}).get("niveau") for m in actifs]
         if any(m.etat in (PLANTE, ERREUR) for m in actifs) or "rouge" in niveaux:
             return "rouge"
+        if any(m.d.get("cache") and m.etat in (PLANTE, ERREUR) for m in self.modules):
+            return "rouge"                                 # Switch planté : X-Touch perdue
         n = sum(m.en_marche() for m in actifs)
         if actifs and n == len(actifs):
             return "orange" if "orange" in niveaux else "vert"

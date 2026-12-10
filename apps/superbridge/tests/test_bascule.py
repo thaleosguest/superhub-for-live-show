@@ -1,5 +1,5 @@
 """Bascule lente : gel, attente des doigts, recalcul, image complète + 2e envoi des moteurs, ouverture ; garde moteur ;
-relecture de QLC+ à la bascule vers Lumière.
+relecture de la source (QLC+ : apps/xtouch-qlcplus/tests/test_switch.py).
 
   py -I tests/test_bascule.py
 """
@@ -10,11 +10,9 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from fake_qlc import FauxQlc  # noqa: E402
-from sb import coeur, qlc  # noqa: E402
+from sb import coeur  # noqa: E402
 from sb.coeur import Coeur, Mode, Unit  # noqa: E402
 from sb.liaison import LiaisonFausse  # noqa: E402
-from sb.mode_lumiere import ModeLumiere  # noqa: E402
 
 coeur.MAX_MAINS, coeur.MAX_RECALCUL, coeur.MOTEURS, coeur.GARDE = 0.3, 0.3, (0.05, 0.1), 0.6
 coeur.DECOMPTE, coeur.PRET_SECS = 0.3, 0.05
@@ -178,42 +176,5 @@ def coeur_seul():
     print("test_bascule (cœur) : OK")
 
 
-def lumiere_relue():
-    """Bascule vers Lumière : QLC+ relu (valeur changée sans message WebSocket) avant que les moteurs partent."""
-    fq = FauxQlc()
-    li = LiaisonFausse(2)
-    lignes = []
-    core = Coeur([Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], li,
-                 log=lambda *a: lignes.append(" ".join(map(str, a))))
-    lum = ModeLumiere(ext_a_gauche=True, lien=qlc.LienQlc("127.0.0.1", fq.port, log=lambda *a: None),
-                      log=lambda *a: lignes.append(" ".join(map(str, a))))
-    autre = Enregistreur("lv1", "LV1")
-    core.ajouter(lum)
-    core.ajouter(autre)
-    lum.demarrer()
-    try:
-        fin = time.monotonic() + 3
-        while not lum.en_ligne and time.monotonic() < fin:
-            tourner(core, 0.02)
-        assert lum.en_ligne
-        core.basculer("lv1", time.monotonic())
-        tourner(core, 0.3)
-        assert core.bascule is None
-        fq.vc["pages"][0]["children"][0]["children"][2]["value"] = 255   # Exec 3 à fond, sans message
-        li.sent = [[], []]
-        core.basculer("lumiere", time.monotonic())
-        fin = time.monotonic() + 2
-        while core.bascule is not None and time.monotonic() < fin:
-            tourner(core, 0.01)
-        assert core.bascule is None
-        assert any("relu pour la bascule" in l for l in lignes), lignes
-        assert bytes((0xE0 | 2, 0x7F, 0x7F)) in li.sent[EXT], "moteur de l'Exec 3 à la valeur relue"
-    finally:
-        lum.arreter()
-        fq.fermer()
-    print("test_bascule (Lumière relue) : OK")
-
-
 if __name__ == "__main__":
     coeur_seul()
-    lumiere_relue()
