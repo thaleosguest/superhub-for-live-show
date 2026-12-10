@@ -7,8 +7,8 @@ import os
 import threading
 import time
 
-from PySide6.QtCore import Qt, QTimer, QRectF
-from PySide6.QtGui import QAction, QColor, QFont, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QPointF, Qt, QTimer, QRectF
+from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QSystemTrayIcon, QVBoxLayout, QWidget)
 
@@ -57,23 +57,28 @@ QTabBar::tab:selected { background: #2a313b; color: #e5e7eb; }
 """
 
 
+ANNEAU = ("#38bdf8", "#f59e0b", "#d946ef")     # son (LV1), lumière (QLC+), vidéo (Arena)
+
+
 def icone(couleur, taille=64):
-    """Icône dessinée : carré arrondi sombre, pastille de l'état global."""
-    pm = QPixmap(taille, taille)
+    """Icône « Anneau » (choix de Joseph, 2026-12-10) : carré arrondi sombre, trois arcs son / lumière / vidéo,
+    pastille centrale = état global. Sans texte : rien ne dépend des polices (dessin possible sans écran)."""
+    t = taille
+    pm = QPixmap(t, t)
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
     p.setBrush(QColor("#1b2027"))
-    p.setPen(QColor("#38bdf8"))
-    p.drawRoundedRect(QRectF(2, 2, taille - 4, taille - 4), 12, 12)
-    p.setPen(QColor("#e5e7eb"))
-    f = QFont("Segoe UI", int(taille * 0.30), QFont.Bold)
-    p.setFont(f)
-    p.drawText(QRectF(0, 0, taille, taille * 0.78), Qt.AlignCenter, "SH")
-    p.setBrush(QColor(couleur))
+    p.setPen(QPen(QColor("#334155"), max(1.0, t * 0.02)))
+    p.drawRoundedRect(QRectF(t * 0.03, t * 0.03, t * 0.94, t * 0.94), t * 0.19, t * 0.19)
+    m = t * 0.20
+    p.setBrush(Qt.NoBrush)
+    for i, c in enumerate(ANNEAU):                 # 3 arcs de 104° séparés de 16°, le 1er en haut à droite
+        p.setPen(QPen(QColor(c), t * 0.10, Qt.SolidLine, Qt.FlatCap))
+        p.drawArc(QRectF(m, m, t - 2 * m, t - 2 * m), int((82 - i * 120) * 16), -104 * 16)
     p.setPen(Qt.NoPen)
-    r = taille * 0.30
-    p.drawEllipse(QRectF(taille - r - 4, taille - r - 4, r, r))
+    p.setBrush(QColor(couleur))
+    p.drawEllipse(QPointF(t / 2, t / 2), t * 0.12, t * 0.12)
     p.end()
     return QIcon(pm)
 

@@ -50,6 +50,8 @@ def pyinstaller(args, cwd, python=None):
 def icone():
     """Icône du hub (la même que dans sa fenêtre), dessinée par Qt."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    # sans écran, Qt ne voit pas les polices de Windows (texte dessiné en carrés vides : icônes jusqu'à la 0.1.9)
+    os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
     from PySide6.QtWidgets import QApplication
     from superhub.fenetre import icone as dessiner, GLOBAL
     app = QApplication.instance() or QApplication([])
