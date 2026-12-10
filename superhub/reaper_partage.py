@@ -182,12 +182,15 @@ def retirer(reaper_dir=REAPER_LV1, run=None):
 
 
 def etat(reaper_dir=REAPER_LV1, run=None):
-    """{"partage": bool, "regles": bool, "osc": ip ou None} : ce qui est en place."""
+    """{"partage": bool, "regles": bool, "osc": ip ou None, "retour": bool} : ce qui est en place (« retour » : règle
+    UDP 9000 du PC de la LV1, posée par Connect)."""
     run = run or lancer
+
+    def regle(n):
+        return run(["netsh", "advfirewall", "firewall", "show", "rule", "name=%s" % n])[0] == 0
     code, _ = run(["net", "share", PARTAGE])
-    regles = all(run(["netsh", "advfirewall", "firewall", "show", "rule", "name=%s" % n])[0] == 0
-                 for n in (REGLE_OSC, REGLE_PARTAGE))
-    return {"partage": code == 0, "regles": regles, "osc": osc_ip(reaper_dir)}
+    return {"partage": code == 0, "regles": regle(REGLE_OSC) and regle(REGLE_PARTAGE), "osc": osc_ip(reaper_dir),
+            "retour": regle(REGLE_RETOUR)}
 
 
 # ── côté PC de la LV1 : « Connect » de la page XTouch-LV1 ─────────────────────────────────────────────────────────
@@ -209,3 +212,8 @@ def ouvrir_retour(ip, run=None):
                         "action=allow", "protocol=UDP", "localport=9000", "remoteip=%s" % ip[0], "profile=any"])
     if code != 0:
         raise RuntimeError("Firewall rule not added: %s" % sortie.strip())
+
+
+def fermer_retour(run=None):
+    """Retire la règle UDP 9000 du PC de la LV1 (retour en local)."""
+    (run or lancer)(["netsh", "advfirewall", "firewall", "delete", "rule", "name=%s" % REGLE_RETOUR])

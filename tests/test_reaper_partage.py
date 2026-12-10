@@ -115,29 +115,25 @@ try:
     config.charger = lambda *a, **k: {"reaper_lv1_pc": "192.168.1.50"}
     try:
         mod = M.Module([d for d in M.definitions() if d["id"] == "reaper"][0], tmp, print)
-        page = PAGES["reaper"](mod)
-        check("page REAPER LV1 : adresse relue", page.ips.text() == "192.168.1.50")
         vrai_etat = RP.etat
         try:
-            RP.etat = lambda *a, **k: {"partage": True, "regles": True, "osc": "100.64.0.10"}
-            page._montrer(["Share ...", "Firewall ..."])
-            check("page : état en vert quand tout est en place", page.maintenant.text().startswith("✔  SET UP")
-                  and "#3ecf6a" in page.maintenant.styleSheet() and not page.etat.isHidden(), page.maintenant.text())
-            RP.etat = lambda *a, **k: {"partage": True, "regles": False, "osc": "127.0.0.1"}
-            page._montrer()
-            check("page : état en orange quand c'est partiel", "PARTLY" in page.maintenant.text()
-                  and "#e0a030" in page.maintenant.styleSheet() and page.etat.isHidden(), page.maintenant.text())
-            RP.etat = lambda *a, **k: {"partage": False, "regles": False, "osc": "127.0.0.1"}
-            page._montrer()
-            check("page : rien en place", page.maintenant.text().startswith("Not set up"))
+            RP.etat = lambda *a, **k: {"partage": True, "regles": True, "osc": "100.64.0.10", "retour": False}
+            page = PAGES["reaper"](mod)
+            check("page REAPER LV1 : adresse relue", page.bloc.ips.text() == "192.168.1.50")
+            check("page : état en vert quand tout est en place", "NOW: LV1 on another PC" in page.bloc.maintenant.text()
+                  and "#3ecf6a" in page.bloc.maintenant.styleSheet(), page.bloc.maintenant.text())
+            RP.etat = lambda *a, **k: {"partage": True, "regles": False, "osc": "127.0.0.1", "retour": False}
+            page = PAGES["reaper"](mod)
+            check("page : état en orange quand c'est partiel", "PARTLY" in page.bloc.maintenant.text()
+                  and "#e0a030" in page.bloc.maintenant.styleSheet(), page.bloc.maintenant.text())
+            RP.etat = lambda *a, **k: {"partage": False, "regles": False, "osc": "127.0.0.1", "retour": False}
+            page = PAGES["reaper"](mod)
+            check("page : rien en place = local", page.bloc.ou() == "local" and "Local" in page.bloc.maintenant.text())
         finally:
             RP.etat = vrai_etat
-        page.ips.setText("pas une ip")
+        page.bloc.radios["lv1_loin"].setChecked(True)
+        page.bloc.ips.setText("pas une ip")
         check("page : adresse fausse refusée à l'enregistrement", page.valider() != [])
-        page.ips.setText("100.64.0.10")
-        reg = {}
-        page.appliquer(reg)
-        check("page : adresse gardée dans superhub.json", page.valider() == [] and reg == {"reaper_lv1_pc": "100.64.0.10"})
         # page XTouch-LV1 : Connect remplit le dossier d'après l'adresse (dossier injoignable : rien n'est ouvert)
         from superhub import reglages
         ouverts = []
@@ -145,16 +141,17 @@ try:
         os.startfile = ouverts.append
         try:
             px = PAGES["xtouch-lv1"](M.Module([d for d in M.definitions() if d["id"] == "xtouch-lv1"][0], tmp, print))
-            px.reaper_loin.setChecked(True)
-            px.reaper_ip.setText("192.0.2.7")
-            px._connecter()
+            b = px.bloc
+            b.radios["reaper_loin"].setChecked(True)
+            b.reaper_ip.setText("192.0.2.7")
+            b._connecter()
             check("Connect : dossier rempli et ouvert pour que Windows demande le compte",
-                  px.dossier_reaper.text() == r"\\192.0.2.7\REAPER-LV1" and ouverts == [r"\\192.0.2.7\REAPER-LV1"],
-                  (px.dossier_reaper.text(), ouverts, px.connexion.text()))
-            px.reaper_ip.setText("pas-une-ip")
+                  b.dossier_reaper.text() == r"\\192.0.2.7\REAPER-LV1" and ouverts == [r"\\192.0.2.7\REAPER-LV1"],
+                  (b.dossier_reaper.text(), ouverts, b.connexion.text()))
+            b.reaper_ip.setText("pas-une-ip")
             ouverts.clear()
-            px._connecter()
-            check("Connect : adresse fausse, rien ouvert", ouverts == [] and "address" in px.connexion.text())
+            b._connecter()
+            check("Connect : adresse fausse, rien ouvert", ouverts == [] and "address" in b.connexion.text())
         finally:
             if startfile:
                 os.startfile = startfile

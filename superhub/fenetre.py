@@ -34,7 +34,8 @@ QPushButton#demarrer { background: #166534; }
 QPushButton#demarrer:hover { background: #15803d; }
 QPushButton#arreter { background: #7f1d1d; }
 QPushButton#arreter:hover { background: #991b1b; }
-QCheckBox { color: #d1d5db; }
+QCheckBox, QRadioButton { color: #d1d5db; }
+QRadioButton:disabled { color: #6b7280; }
 QPlainTextEdit { background: #0b0d10; color: #9ca3af; border: 1px solid #2a313b; border-radius: 6px;
                  font-family: Consolas; font-size: 11px; }
 QFrame#bandeau { background: #78350f; border-radius: 8px; }

@@ -19,10 +19,10 @@ from superhub.reglages import PageProgramme, PageSuperBridge  # noqa: E402
 ok, pourquoi = True, []
 
 
-def check(nom, cond):
+def check(nom, cond, detail=None):
     global ok
     if not cond:
-        pourquoi.append(nom)
+        pourquoi.append(nom if detail is None else "%s %r" % (nom, detail))
     ok = ok and cond
 
 
@@ -153,36 +153,136 @@ check("pxr : récentes", json.load(open(os.path.join(appdata, "push-arena", "rec
       == "127.0.0.1:8081")
 check("pxr : ancien config.yaml jamais touché", open(vieux_cy, encoding="utf-8", newline="").read() == YAML)
 
-# 5. page XTouch-LV1 : options -> arguments de l'onglet Program
-mx = M.Module(dict(M.defauts_installes(tmp)[2]), tmp, print)
-px = PageXTouch(mx)
-prog = PageProgramme(mx)
-px.lier(prog)
-check("xtouch : relais lu", px.mode.currentData() == "relay" and px.clic.isChecked() and px.hub_lance.isChecked())
-px.mode.setCurrentIndex(2)                                 # USB
-px.gr.setChecked(False)
-args = winproc.decouper_ligne(prog.args.text())
-check("xtouch : USB", "--sans-usb" not in args and args[args.index("--rtpmidi") + 1] == "aucun")
-check("xtouch : sans Gain Recall", args[args.index("--x32") + 1] == "aucun")
-check("xtouch : REAPER local par défaut", not px.reaper_loin.isChecked() and "--reaper" not in args
-      and px.valider() == [])
-px.reaper_loin.setChecked(True)
-check("xtouch : REAPER distant incomplet refusé", len(px.valider()) == 3)
-px.reaper_ip.setText("192.0.2.30")
-px.pilote.setText("TracksLive-FL")
-px.dossier_reaper.setText(r"\\REAPER-PC\lv1-reaper")
-args = winproc.decouper_ligne(prog.args.text())
-check("xtouch : REAPER distant", px.valider() == [] and args[args.index("--reaper") + 1] == "192.0.2.30:8000:9000"
-      and args[args.index("--pilote") + 1] == "TracksLive-FL"
-      and args[args.index("--dossier-reaper") + 1] == r"\\REAPER-PC\lv1-reaper" and "--sans-reaper-lv1" in args)
-mx2 = M.Module(dict(M.defauts_installes(tmp)[2]), tmp, print)
-mx2.d["cmd"] = [mx2.d["cmd"][0]] + args
-px2 = PageXTouch(mx2)
-check("xtouch : REAPER distant relu", px2.reaper_loin.isChecked() and px2.reaper_ip.text() == "192.0.2.30"
-      and px2.pilote.text() == "TracksLive-FL" and px2.arguments().count("--sans-reaper-lv1") == 1)
-px2.reaper_loin.setChecked(False)
-a2 = px2.arguments()
-check("xtouch : retour en local", "--reaper" not in a2 and "--pilote" not in a2 and "--dossier-reaper" not in a2)
+# 5. page XTouch-LV1 : options -> arguments de l'onglet Program ; choix « où sont la LV1 et REAPER » (0.3.1)
+from superhub import reaper_partage as RP  # noqa: E402
+from superhub.reglages import PAGES  # noqa: E402
+appels = []                                        # rien de réel : ni partage, ni pare-feu, ni reaper.ini
+etat_faux = {"partage": False, "regles": False, "osc": "127.0.0.1", "retour": False}
+vrais = {n: getattr(RP, n) for n in ("etat", "retirer", "mettre_en_place", "ouvrir_retour", "fermer_retour")}
+RP.etat = lambda *a, **k: dict(etat_faux)
+RP.retirer = lambda *a, **k: appels.append(("retirer",)) or ["retiré"]
+RP.mettre_en_place = lambda ips, *a, **k: appels.append(("mettre", tuple(ips))) or ["mis en place"]
+RP.ouvrir_retour = lambda ip, *a, **k: appels.append(("ouvrir", ip))
+RP.fermer_retour = lambda *a, **k: appels.append(("fermer",))
+vrai_charger = config.charger
+config.charger = lambda *a, **k: {}                # jamais le vrai superhub.json de Joseph
+
+
+class FauxG:
+    def __init__(self, *mods):
+        self.par_id = {m.id: m for m in mods}
+
+
+def faux_mod(mid, en_marche=False, actif=True):
+    m = M.Module(dict([d for d in M.defauts_installes(tmp) if d["id"] == mid][0]), tmp, print)
+    m.en_marche = lambda: en_marche
+    m.d["actif"] = actif
+    return m
+
+
+try:
+    mx = M.Module(dict(M.defauts_installes(tmp)[2]), tmp, print)
+    px = PageXTouch(mx)
+    prog = PageProgramme(mx)
+    px.lier(prog)
+    check("xtouch : relais lu", px.mode.currentData() == "relay" and px.clic.isChecked() and px.hub_lance.isChecked())
+    px.mode.setCurrentIndex(2)                                 # USB
+    px.gr.setChecked(False)
+    args = winproc.decouper_ligne(prog.args.text())
+    check("xtouch : USB", "--sans-usb" not in args and args[args.index("--rtpmidi") + 1] == "aucun")
+    check("xtouch : sans Gain Recall", args[args.index("--x32") + 1] == "aucun")
+    check("xtouch : local par défaut", px.bloc.ou() == "local" and "--reaper" not in args and px.valider() == []
+          and "Local" in px.bloc.maintenant.text())
+    px.bloc.radios["reaper_loin"].setChecked(True)
+    check("xtouch : REAPER distant incomplet refusé", len(px.valider()) == 3, px.valider())
+    px.bloc.reaper_ip.setText("192.0.2.30")
+    px.bloc.pilote.setText("TracksLive-FL")
+    px.bloc.dossier_reaper.setText(r"\\REAPER-PC\lv1-reaper")
+    args = winproc.decouper_ligne(prog.args.text())
+    check("xtouch : REAPER distant", px.valider() == [] and args[args.index("--reaper") + 1] == "192.0.2.30:8000:9000"
+          and args[args.index("--pilote") + 1] == "TracksLive-FL"
+          and args[args.index("--dossier-reaper") + 1] == r"\\REAPER-PC\lv1-reaper" and "--sans-reaper-lv1" in args
+          and "Save to switch" in px.bloc.maintenant.text())
+    # Save vers « REAPER on another PC » : UDP 9000 ouvert, carte VSC – REAPER désactivée, adresses gardées
+    rp, xt = faux_mod("reaper"), faux_mod("xtouch-lv1")
+    px_g = PageXTouch(mx, FauxG(rp, xt))
+    px_g.bloc.radios["reaper_loin"].setChecked(True)
+    px_g.bloc.reaper_ip.setText("192.0.2.30")
+    px_g.bloc.pilote.setText("TracksLive-FL")
+    px_g.bloc.dossier_reaper.setText(r"\\REAPER-PC\lv1-reaper")
+    reg5 = {}
+    del appels[:]
+    px_g.appliquer(reg5)
+    check("Save REAPER distant : pare-feu, carte, adresses", appels == [("ouvrir", "192.0.2.30")] and not rp.actif
+          and reg5["modules"]["reaper"]["actif"] is False and reg5["reaper_distant"]["ip"] == "192.0.2.30"
+          and px_g.compte_rendu and "REAPER on another PC" in px_g.compte_rendu[0], (appels, px_g.compte_rendu))
+    mx2 = M.Module(dict(M.defauts_installes(tmp)[2]), tmp, print)
+    mx2.d["cmd"] = [mx2.d["cmd"][0]] + args
+    etat_faux["retour"] = True
+    px2 = PageXTouch(mx2, FauxG(rp, xt))
+    check("xtouch : REAPER distant relu", px2.bloc.ou() == "reaper_loin" and px2.bloc.reaper_ip.text() == "192.0.2.30"
+          and px2.bloc.pilote.text() == "TracksLive-FL" and px2.arguments().count("--sans-reaper-lv1") == 1
+          and "NOW: REAPER on 192.0.2.30" in px2.bloc.maintenant.text())
+    px2.bloc.radios["local"].setChecked(True)
+    a2 = px2.arguments()
+    check("xtouch : retour en local", "--reaper" not in a2 and "--pilote" not in a2 and "--dossier-reaper" not in a2
+          and a2.count("--sans-reaper-lv1") == 1)          # gardé : « SuperHub starts … VSC – REAPER » est coché
+    px2.hub_lance.setChecked(False)
+    check("xtouch : local sans --sans-reaper-lv1", "--sans-reaper-lv1" not in px2.arguments())
+    px2.hub_lance.setChecked(True)
+    del appels[:]
+    reg5 = {}
+    px2.appliquer(reg5)
+    check("Save local : UDP 9000 refermé, carte VSC – REAPER réactivée", appels == [("fermer",)] and rp.actif
+          and reg5["modules"]["reaper"]["actif"] is True, appels)
+    etat_faux["retour"] = False
+
+    # page VSC – REAPER : le même choix ; elle réécrit les options de X-Touch – LV1
+    xt.d["cmd"] = [xt.d["cmd"][0]] + args                      # X-Touch – LV1 visait un REAPER distant
+    xt.en_marche = lambda: True
+    rp.en_marche = lambda: True                                # REAPER ouvert : refus quand reaper.ini doit changer
+    etat_faux.update(retour=True)
+    pr = PAGES["reaper"](rp, FauxG(rp, xt))
+    check("page REAPER : mode relu", pr.bloc.ou() == "reaper_loin")
+    pr.bloc.radios["lv1_loin"].setChecked(True)
+    pr.bloc.ips.setText("pas une ip")
+    check("page REAPER : adresse fausse refusée", any("LV1 PC address" in e for e in pr.valider()))
+    pr.bloc.ips.setText("192.0.2.50, 100.64.0.10")
+    check("page REAPER : REAPER ouvert refusé", any("Close VSC – REAPER" in e for e in pr.valider()))
+    rp.en_marche = lambda: False
+    del appels[:]
+    reg6 = {}
+    check("page REAPER : valide", pr.valider() == [], pr.valider())
+    pr.appliquer(reg6)
+    cmd = reg6["modules"]["xtouch-lv1"]["cmd"]
+    check("Save LV1 distante : partage, X-Touch – LV1 en local et relancé, carte désactivée",
+          ("mettre", ("192.0.2.50", "100.64.0.10")) in appels and ("fermer",) in appels
+          and "--reaper" not in cmd and "--pilote" not in cmd and xt.d["cmd"] == cmd and not xt.actif
+          and pr.relancer == {"xtouch-lv1"} and reg6["reaper_lv1_pc"] == "192.0.2.50, 100.64.0.10", (appels, cmd))
+    # LV1 distante en place -> Local : tout retiré (REAPER fermé)
+    etat_faux.update(partage=True, regles=True, osc="192.0.2.50", retour=False)
+    config.charger = lambda *a, **k: {"reaper_lv1_pc": "192.0.2.50"}
+    pr2 = PAGES["reaper"](rp, FauxG(rp, xt))
+    check("page REAPER : LV1 distante relue, en vert", pr2.bloc.ou() == "lv1_loin"
+          and "REAPER answers 192.0.2.50" in pr2.bloc.maintenant.text()
+          and "#3ecf6a" in pr2.bloc.maintenant.styleSheet())
+    del appels[:]
+    pr2.appliquer({})
+    check("rien refait si déjà en place", appels == [], appels)
+    pr2.bloc.radios["local"].setChecked(True)
+    rp.en_marche = lambda: True
+    check("Local : REAPER ouvert refusé (OSC à remettre)", any("Close VSC – REAPER" in e for e in pr2.valider()))
+    rp.en_marche = lambda: False
+    reg7 = {}
+    pr2.appliquer(reg7)
+    check("Save local : partage retiré, carte X-Touch – LV1 réactivée", appels == [("retirer",)] and xt.actif
+          and reg7["modules"]["xtouch-lv1"]["actif"] is True, appels)
+    pr3 = PAGES["reaper"](rp)                                  # sans gestionnaire (tests) : pas de « REAPER ailleurs »
+    check("page REAPER seule", not pr3.bloc.radios["reaper_loin"].isEnabled())
+finally:
+    for n, f in vrais.items():
+        setattr(RP, n, f)
+    config.charger = vrai_charger
 
 # 6. profils : instantané puis rappel (modules actifs, super bridge, Arena)
 if os.path.isdir(os.path.join(SB, "sb")):
