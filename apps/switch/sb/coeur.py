@@ -24,7 +24,10 @@
   2026-12-02 : faders qui ne suivent pas sur certains canaux. Donc :
   - rattrapage : chaque ordre moteur du mode affiché est renvoyé RAPPELS s après le dernier ordre de ce fader ;
   - rafraîchissement : toutes les RAFRAICHIR s, position de tous les faders du mode affiché renvoyée, sauf sous le
-    doigt ou bougés depuis moins de CALME_GESTE s ;
+    doigt ou bougés depuis moins de CALME_GESTE s ; seulement si des paquets perdus ont été vus sur le réseau depuis
+    moins de FENETRE_PERTES s (0.6.2 : sinon chaque renvoi fait claquer les moteurs pour rien). Les pertes vues sont
+    celles des X-Touch vers le PC ; le Wi-Fi est commun, une perte vue sur une surface rafraîchit toutes celles en
+    réseau ;
   - ces renvois ne comptent pas pour la garde moteur (la X-Touch ne renvoie pas ce que fait son moteur) ;
   - surface en USB (``Unit.usb``, 0.6.1) : ni rattrapage ni rafraîchissement — l'USB ne perd rien, et chaque
     position renvoyée fait claquer le moteur (« un bruit toutes les 3 s », Joseph, 2026-12-10) ;
@@ -67,6 +70,7 @@ RAPPELS = (0.25, 1.0)                       # s après le dernier ordre moteur d
 RAFRAICHIR = 3.0                            # s : tous les faders du mode affiché renvoyés
 CALME_GESTE = 2.0                           # s sans geste reçu avant qu'un fader soit rafraîchi
 PERTES = 5.0                                # s : relevé des paquets perdus venant des X-Touch
+FENETRE_PERTES = 60.0                       # s après la dernière perte vue : faders en réseau rafraîchis
 ABSENCE = 3.0                               # s : app du mode affiché absente -> la surface passe à une autre app
 # Phases annoncées aux modes (``Coeur.surface``, trame E vers l'overlay de XTouch-LV1 0.9.3 : « WAIT 3… READY »)
 PHASES = {"mains": "bascule", "recalcul": "rescan", "moteurs": "rebours"}
@@ -89,6 +93,7 @@ class Coeur:
         self.renvoi = False                               # True : ordres renvoyés (pas comptés pour la garde)
         self.t_rafraichi = self.t_pertes = time.monotonic()
         self.pertes = {}                                  # nom de l'appareil -> paquets perdus déjà notés
+        self.t_perte_vue = None                           # dernière perte vue (None : aucune -> pas de rafraîchissement)
         self.pressed = {}                                 # mode -> {(unit, note)} appuis transmis à ce mode
         self.bascule = None                               # bascule en cours : {"phase", "t", "t0", ...}
         self.texte_bandeau = None                         # ligne du bas affichée pendant la bascule
@@ -501,7 +506,7 @@ class Coeur:
             self._renvois(now)
         if now - self.t_pertes >= PERTES:
             self.t_pertes = now
-            self._noter_pertes()
+            self._noter_pertes(now)
         self.mesure.tick(now)
 
     def _absence(self, now):
@@ -531,6 +536,8 @@ class Coeur:
                 self._moteurs(*cle)
             if now - self.t_rafraichi >= RAFRAICHIR:
                 self.t_rafraichi = now
+                if self.t_perte_vue is None or now - self.t_perte_vue > FENETRE_PERTES:
+                    return                                # réseau propre : rien à rafraîchir (moteurs au calme)
                 for u in range(len(self.units)):
                     if getattr(self.units[u], "usb", False):
                         continue                          # USB : pas de rafraîchissement (bruit des moteurs)
@@ -543,7 +550,7 @@ class Coeur:
     def muets_cles(self):
         return {(u, ch) for u in range(len(self.units)) for ch in self.muets[u]}
 
-    def _noter_pertes(self):
+    def _noter_pertes(self, now):
         status = getattr(self.liaison, "status", None)
         if status is None:
             return
@@ -557,6 +564,10 @@ class Coeur:
             if perdus < avant:                            # session refaite : compteurs remis à zéro
                 avant = 0
             if perdus > avant:
+                if self.t_perte_vue is None or now - self.t_perte_vue > FENETRE_PERTES:
+                    self.log("Pertes sur le réseau : positions des faders rafraîchies toutes les %g s pendant %g s"
+                             % (RAFRAICHIR, FENETRE_PERTES))
+                self.t_perte_vue = now
                 self.log("RTP-MIDI : %d paquet(s) perdu(s) ou en retard venant de %s (%d depuis sa connexion)"
                          % (perdus - avant, nom, perdus))
             self.pertes[nom] = perdus

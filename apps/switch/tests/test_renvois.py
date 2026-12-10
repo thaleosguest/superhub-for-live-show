@@ -89,8 +89,17 @@ def main():
     m = core.mesure.moteur.get((EXT, 3))
     assert m is not None and m[1] == 0x40 << 7, m
 
-    # 3. rafraîchissement : tous les faders, sauf ceux bougés depuis moins de CALME_GESTE
+    # 3. rafraîchissement : rien tant qu'aucune perte n'a été vue (0.6.2 : moteurs au calme sur un réseau propre)
     rec.images[MAIN].apply(bytes((0xE0 | 8, 0x00, 0x50)))
+    assert core.t_perte_vue is None
+    coeur.RAFRAICHIR = 0.0
+    li.sent = [[], []]
+    tourner(core)
+    coeur.RAFRAICHIR = 99.0
+    assert not [m for u in (MAIN, EXT) for m in li.sent[u] if m[0] & 0xF0 == 0xE0], "réseau propre : pas rafraîchi"
+
+    # perte vue : tous les faders, sauf ceux bougés depuis moins de CALME_GESTE
+    core.t_perte_vue = time.monotonic()
     core.geste[(MAIN, 8)] = time.monotonic()
     coeur.RAFRAICHIR = 0.0
     li.sent = [[], []]
@@ -118,10 +127,25 @@ def main():
     assert bytes((0xE8, 0x00, 0x50)) in li.sent[MAIN], "la X-Touch en réseau reste rafraîchie"
     core.units[EXT].usb = False
 
-    # 4. paquets perdus notés au journal
+    # 3 ter. perte trop ancienne (plus de FENETRE_PERTES s) : plus de rafraîchissement
+    core.t_perte_vue = time.monotonic() - coeur.FENETRE_PERTES - 1
+    coeur.RAFRAICHIR = 0.0
+    li.sent = [[], []]
+    tourner(core)
+    coeur.RAFRAICHIR = 99.0
+    assert not [m for u in (MAIN, EXT) for m in li.sent[u] if m[0] & 0xF0 == 0xE0], "perte ancienne : pas rafraîchi"
+
+    # 4. paquets perdus notés au journal, et le rafraîchissement reprend
     li.perdus = 4
     tourner(core, 0.1)
     assert any("4 paquet(s) perdu(s)" in l and "X-TOUCH" in l for l in lignes), lignes
+    assert any("rafraîchies" in l for l in lignes), lignes
+    assert time.monotonic() - core.t_perte_vue < 1.0
+    coeur.RAFRAICHIR = 0.0
+    li.sent = [[], []]
+    tourner(core)
+    coeur.RAFRAICHIR = 99.0
+    assert bytes((0xE0 | 3, 0x00, 0x40)) in li.sent[EXT], "perte vue sur la X-Touch : l'Extender aussi rafraîchi"
     n = len(lignes)
     tourner(core, 0.1)
     assert not [l for l in lignes[n:] if "perdu" in l], "noté une seule fois"
