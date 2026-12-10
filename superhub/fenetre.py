@@ -12,7 +12,7 @@ from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QSystemTrayIcon, QVBoxLayout, QWidget)
 
-from . import APP_NAME, VERSION, config, modules as M, winproc
+from . import APP_NAME, VERSION, config, majs, modules as M, winproc
 
 COULEURS = {M.ARRETE: "#6b7280", M.DEMARRAGE: "#f59e0b", M.MARCHE: "#22c55e", M.EXTERNE: "#38bdf8",
             M.ARRET: "#f59e0b", M.PLANTE: "#ef4444", M.ERREUR: "#ef4444"}
@@ -39,6 +39,7 @@ QRadioButton:disabled { color: #6b7280; }
 QPlainTextEdit { background: #0b0d10; color: #9ca3af; border: 1px solid #2a313b; border-radius: 6px;
                  font-family: Consolas; font-size: 11px; }
 QFrame#bandeau { background: #78350f; border-radius: 8px; }
+QFrame#bandeau_maj { background: #14532d; border-radius: 8px; }
 QScrollArea#defile, QWidget#zone { background: transparent; }
 QScrollBar:vertical { background: #111418; width: 10px; }
 QScrollBar::handle:vertical { background: #2a313b; border-radius: 5px; min-height: 30px; }
@@ -261,6 +262,19 @@ class Fenetre(QWidget):
             hb.addWidget(rb)
             v.addWidget(b)
 
+        # nouvelle version de SuperHub publiée (0.3.2) : bandeau caché tant qu'il n'y a rien
+        self.bandeau_maj = QFrame()
+        self.bandeau_maj.setObjectName("bandeau_maj")
+        hm = QHBoxLayout(self.bandeau_maj)
+        self.texte_maj = QLabel("")
+        hm.addWidget(self.texte_maj, 1)
+        telecharger = QPushButton("Download")
+        telecharger.setToolTip("Opens the release page; quit SuperHub, then run the new installer")
+        telecharger.clicked.connect(self._ouvrir_maj)
+        hm.addWidget(telecharger)
+        self.bandeau_maj.hide()
+        v.addWidget(self.bandeau_maj)
+
         # cartes dans une zone qui défile : une carte garde toujours sa hauteur (détails jamais coupés)
         from PySide6.QtWidgets import QScrollArea
         self.cartes = [Carte(self, m) for m in self.g.modules if not m.d.get("cache")]   # Switch : sans carte
@@ -305,6 +319,8 @@ class Fenetre(QWidget):
         self.timer.start(300)
         self.vu = 0
         self.prevenu = False
+        self.maj_vue = None
+        self.verif = None if demo else majs.Verificateur(journal).demarrer()
 
     # -- profils -------------------------------------------------------------------------------------------------
     def _remplir_profils(self):
@@ -393,6 +409,19 @@ class Fenetre(QWidget):
                 self.texte.appendPlainText(l)
             self.vu = len(lignes)
         self._maj_icone()
+        dispo = self.verif.dispo if self.verif is not None else None
+        if dispo and dispo != self.maj_vue:
+            self.maj_vue = dispo
+            self.texte_maj.setText("SuperHub %s is available (this is %s)." % (dispo[0], VERSION))
+            self.bandeau_maj.show()
+            self.notifier("SuperHub %s is available: right-click this icon > Download SuperHub %s." % (dispo[0], dispo[0]))
+
+    def _ouvrir_maj(self):
+        if self.maj_vue:
+            try:
+                winproc.ouvrir(self.maj_vue[1])
+            except OSError as e:
+                self.journal.ecrire("Page de la mise à jour non ouverte : %s" % e)
 
     def _maj_icone(self):
         c = GLOBAL[self.g.etat_global()]
@@ -455,6 +484,8 @@ class Fenetre(QWidget):
         self.menu.addAction("Start all", lambda: self.g.demarrer_tous()).setEnabled(not self.g.occupe())
         self.menu.addAction("Stop all", lambda: self.g.arreter_tous()).setEnabled(not self.g.occupe())
         self.menu.addSeparator()
+        if self.maj_vue:
+            self.menu.addAction("Download SuperHub %s…" % self.maj_vue[0], self._ouvrir_maj)
         self.menu.addAction("Quit SuperHub", self.quitter)
 
     # -- fermeture ------------------------------------------------------------------------------------------------

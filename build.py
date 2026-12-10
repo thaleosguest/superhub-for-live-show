@@ -6,9 +6,9 @@
 
 Sources des modules : dans ce dépôt, apps\\<app> (chemins modifiables) :
   --switch      apps\\switch            (0.6.0, ex super bridge)
-  --xtouch      apps\\xtouch-lv1        (0.9.4, X-Touch – LV1)
+  --xtouch      apps\\xtouch-lv1        (0.9.5, X-Touch – LV1)
   --xtouchqlc   apps\\xtouch-qlcplus    (0.1.0)
-  --gainrecall  apps\\x32-gain-recall   (3.3.0-a6)
+  --gainrecall  apps\\x32-gain-recall   (3.3.0-a7)
   --pusharena   apps\\push-arena        (0.2.3, ex pxr ; venv Python 3.12 à lui : apps\\push-arena\\.venv, voir
                                         apps\\push-arena\\requirements-lock.txt)
 

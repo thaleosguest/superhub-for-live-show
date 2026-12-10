@@ -73,7 +73,7 @@ from bridge.lv1_watch import FollowsView, LV1Clicker, LayerModeWatcher, ViewFoll
 from bridge.buttons import layer_leds, view_leds, ButtonControl
 from bridge.reaper import TransportControl, ACT_REAPER_SAVE_AS, AppControl, ReaperKeys
 
-VERSION = "0.9.4"
+VERSION = "0.9.5"
 # Dossier des fichiers de Joseph (réglages, courbe, journaux, reaper/) : à côté de l'exe une fois compilé (build.py)
 HERE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 COLOR_FILE = os.path.join(HERE, "xtouch_couleurs.json")
@@ -1330,53 +1330,7 @@ def run_relay(a, hosts, finder, entry):
     return 0
 
 
-RELEASES_API = "https://api.github.com/repos/thaleosguest/xtouch-lv1/releases/latest"
-RELEASES_PAGE = "https://github.com/thaleosguest/xtouch-lv1/releases/latest"
-UPDATE = {"version": None, "url": None}   # mise à jour disponible (avis de mise à jour, demande de Joseph du 18/10)
-
-
-def version_tuple(text):
-    """« v0.2.10 » -> (0, 2, 10) ; () si ce n'est pas un numéro de version."""
-    parts = (text or "").strip().lstrip("vV").split(".")
-    return tuple(int(x) for x in parts) if parts and all(x.isdigit() for x in parts) else ()
-
-
-def check_update(tray_icon=None, fetch=None):
-    """Dernière release publiée sur GitHub plus récente que VERSION -> UPDATE + bulle près de l'horloge (une fois par
-    version). Rien n'est téléchargé : le menu de l'icône ouvre la page de téléchargement (comme X/M32 Gain Recall)."""
-    try:
-        if fetch is None:
-            import urllib.request
-            req = urllib.request.Request(RELEASES_API, headers={"User-Agent": "XTouch-LV1/%s" % VERSION,
-                                                                "Accept": "application/vnd.github+json"})
-            with urllib.request.urlopen(req, timeout=10) as r:
-                rel = json.loads(r.read())
-        else:
-            rel = fetch()
-    except Exception as e:
-        print("  Vérification des mises à jour impossible : %s" % e)
-        return
-    tag = rel.get("tag_name") or ""
-    if rel.get("draft") or rel.get("prerelease") or not version_tuple(tag):
-        return
-    if version_tuple(tag) > version_tuple(VERSION):
-        new = UPDATE["version"] != tag.lstrip("vV")
-        UPDATE.update(version=tag.lstrip("vV"), url=rel.get("html_url") or RELEASES_PAGE)
-        print("  Mise à jour disponible : %s (%s)" % (UPDATE["version"], UPDATE["url"]))
-        JOURNAL.mark("mise à jour disponible : %s" % UPDATE["version"])
-        if new and tray_icon:
-            tray_icon.notify("Total Control for LV1 %s disponible" % UPDATE["version"],
-                             "Clic droit sur l'icône XTouch-LV1 > Mise à jour, pour la télécharger.")
-
-
-def update_loop(tray_icon):
-    """Au lancement (après 10 s : la LV1 et les X-Touch d'abord), puis une fois par jour (pont laissé ouvert)."""
-    if STOP.wait(10):
-        return
-    while True:
-        check_update(tray_icon)
-        if STOP.wait(24 * 3600):
-            return
+# 0.9.5 : plus de recherche de mise à jour ici (ancien dépôt archivé) : SuperHub vérifie ses releases.
 
 
 def quit_gain_recall(url):
@@ -1538,9 +1492,7 @@ def start_tray(gr_url=None, reaper_exe=None, finder=None, get_link=None, get_rtp
         lv1_items.append(None)
     return tray.TrayIcon(
         "X-Touch – LV1 v%s" % VERSION,
-        [(lambda: ("Mise à jour %s disponible..." % UPDATE["version"]) if UPDATE["version"] else None,
-          lambda: open_path(UPDATE["url"] or RELEASES_PAGE)),
-         ("Mode d'emploi", lambda: open_path(os.path.join(HERE, "MODE_EMPLOI.html"))),
+        [("Mode d'emploi", lambda: open_path(os.path.join(HERE, "MODE_EMPLOI.html"))),
          ("Dossier des journaux", lambda: open_path(HERE)),
          (lambda: rtp_label(get_rtp() if get_rtp else None), lambda: None),
          ("Chercher les X-Touch sur le réseau" if search else None,
@@ -1696,8 +1648,6 @@ class App:
                                      self.tray_search if auto_search_allowed(a) else None)
                           if (getattr(sys, "frozen", False) and not a.dry_run
                               and not superhub_client.lance_par_hub()) else None)     # lancé par SuperHub : pas d'icône (celle du hub)
-        if self.tray_icon:
-            threading.Thread(target=update_loop, args=(self.tray_icon,), daemon=True).start()
         print("  XTouch-LV1 v%s" % VERSION)
         if not a.dry_run and not a.sans_reaper_lv1:
             threading.Thread(target=start_reaper_lv1, daemon=True).start()

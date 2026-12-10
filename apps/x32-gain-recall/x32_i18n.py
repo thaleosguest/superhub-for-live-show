@@ -49,7 +49,6 @@ EN = {
     "Ouvrir la page dans le navigateur": "Open the web page",
     "Verrouiller l'édition": "Lock editing",
     "Fond de la fenêtre": "Background",
-    "⬆ Mise à jour %s disponible…": "⬆ Update %s available…",
     "Fermer le float": "Close the float",
     "Lancer avec Windows": "Start with Windows",
     "Quitter l'appli": "Quit the app",
@@ -320,5 +319,4 @@ EN = {
     # --- icône près de l'horloge
     "Ouvrir la page": "Open the web page",
     "Afficher le float": "Show the float",
-    "Mise a jour %s disponible...": "Update %s available...",
 }

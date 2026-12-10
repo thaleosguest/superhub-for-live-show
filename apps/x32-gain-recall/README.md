@@ -44,7 +44,7 @@ réglages sur la tranche LV1 concernée.
 - Trouve la console sur le réseau et s'y reconnecte ; lit patch, noms et couleurs **dans la LV1** (rien à
   configurer côté LV1 : ni Companion, ni MyRemote).
 - Icône près de l'horloge (Ouvrir la page, Afficher le float, Lancer avec Windows, Quitter), une seule
-  instance, avis de mise à jour.
+  instance (mises à jour : avec SuperHub).
 - Page web locale, utilisable aussi depuis une tablette / un téléphone (code à 4 chiffres).
 
 ## Démarrage rapide (PC de la LV1)

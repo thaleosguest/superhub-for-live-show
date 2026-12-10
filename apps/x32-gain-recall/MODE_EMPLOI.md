@@ -146,7 +146,6 @@ Il se ferme quand on choisit une entrée, en retouchant les trois traits, ou par
 | **Ouvrir la page dans le navigateur** | La page complète de l'appli |
 | **Verrouiller l'édition** | Plus aucun gain modifiable (pendant le show) |
 | **Fond de la fenêtre** | Anthracite (défaut), Noir, Or, Bleu nuit |
-| **Mise à jour… disponible** | Affiché seulement quand une version plus récente est publiée |
 | **Fermer le float** | Ferme le float seulement (l'appli continue) |
 | **Lancer avec Windows** | Démarrage automatique à l'ouverture de session |
 | **Quitter l'appli** | Arrête tout : float, page, connexion |
@@ -293,11 +292,9 @@ Après une mise à jour (nouvel exe, ou exe déplacé), la case apparaît décoc
 
 ## Mises à jour
 
-Au lancement (puis une fois par jour), l'appli regarde sur GitHub si une version plus récente est
-publiée. Si oui : une bulle près de l'horloge, une entrée **Mise à jour… disponible** dans le menu de
-l'icône et dans le menu **⋮** du float, et un lien **⬆ disponible** en haut de la page. Ils ouvrent la
-page de téléchargement : rien ne s'installe tout seul. Pour mettre à jour : quitter l'appli, remplacer
-l'exe par le nouveau, relancer (scènes et réglages sont gardés).
+L'appli est installée et mise à jour avec **SuperHub** : c'est lui qui signale une nouvelle version
+(bulle près de l'horloge, bandeau dans sa fenêtre, **Download SuperHub…** dans le menu de son icône).
+Pour mettre à jour : quitter SuperHub, lancer le nouvel installeur (scènes et réglages sont gardés).
 
 ## Quitter l'appli
 

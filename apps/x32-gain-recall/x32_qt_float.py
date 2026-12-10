@@ -856,7 +856,6 @@ class QtFloat:
         self.editor = None
         self.stage_win = None            # STAGE PATCH (x32_qt_stage.StagePatch), créée à la 1re ouverture
         self.stage_btn = None
-        self.update = None
         self.autostart = None
         self.lv1_sources, self.exp_map, self.lv1_map, self.lv1_channels = {}, {}, {}, {}
         self.lv1_custom, self.lv1_custom_name = None, ""
@@ -1301,7 +1300,6 @@ class QtFloat:
         self._startup_toast(snap)
         if snap.get("autostart_ok"):
             self.autostart = bool(snap.get("autostart"))
-        self.update = snap.get("update")
         self.exp_map = snap.get("exp_map") or {}
         self.lv1_map = snap.get("lv1_map") or {}
         self.lv1_channels = snap.get("lv1_channels") or {}
@@ -1780,9 +1778,6 @@ class QtFloat:
                                      for code, name in x32_i18n.LANGS]),
               "-",
               ("%s v%s (float Qt %s)" % (APP_SHORT, APP_VERSION, QT_FLOAT_VERSION), None)]
-        if self.update and self.update.get("url"):
-            e.append((T("⬆ Mise à jour %s disponible…") % self.update.get("version"),
-                      lambda: xf.open_url(self.update["url"])))
         e.append((T("Fermer le float"), self.quit))
         if not self.args.direct:
             if self.autostart is not None:
