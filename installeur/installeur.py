@@ -30,7 +30,7 @@ import sys
 import threading
 
 APP = "SuperHub for Live Show"
-VERSION = "0.1.11"
+VERSION = "0.1.12"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
@@ -206,6 +206,22 @@ def raccourci(chemin_lnk, cible, dossier, description):
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, creationflags=NO_WINDOW)
 
 
+def rafraichir_icones(journal=print):
+    """Explorer garde en cache l'icône d'un exe d'après son chemin : après une mise à jour, bureau, menu Démarrer et
+    barre des tâches montraient encore l'icône d'avant la 0.1.9 (carré sombre et pastille, vu le 2026-12-10)."""
+    try:
+        ctypes.windll.shell32.SHChangeNotify(0x08000000, 0, None, None)      # SHCNE_ASSOCCHANGED
+    except Exception:  # noqa: BLE001
+        pass
+    exe = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "System32", "ie4uinit.exe")
+    if os.path.exists(exe):
+        try:
+            subprocess.run([exe, "-show"], capture_output=True, creationflags=NO_WINDOW, timeout=30)
+            journal("Cache des icônes de Windows rafraîchi.")
+        except (OSError, subprocess.SubprocessError) as e:
+            journal("Cache des icônes pas rafraîchi : %s" % e)
+
+
 def dossiers_raccourcis():
     menu = os.path.join(os.environ["APPDATA"], r"Microsoft\Windows\Start Menu\Programs")
     bureau = os.path.join(os.environ["USERPROFILE"], "Desktop")
@@ -266,6 +282,7 @@ def installer(cible=CIBLE, bureau=True, copier_xtouch=True, copier_sb=True, jour
         if bureau:
             raccourci(os.path.join(desk, "SuperHub for Live Show.lnk"), exe, cible, APP)
         inscrire_desinstallation(cible)
+        rafraichir_icones(journal)
     journal("Terminé%s." % (" (première installation)" if premiere else " (mise à jour)"))
     return None
 
