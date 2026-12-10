@@ -2,7 +2,8 @@
 
 Format : [SemVer](https://semver.org/lang/fr/). Historique reconstitué à partir des étapes de développement.
 
-## [3.3.0] — en cours (3.3.0-a7 du 2026-12-10 ; enregistrement et rappel vérifiés avec la vraie LV1 en a2 à a4)
+## [3.3.0] — 2026-12-10
+- **Essais réels réussis le 2026-12-10** avec la vraie X32 et la LV1 : *Save As*, rappel d'un routing différent, 48 V qui s'éteint tout seul, 48 V qui ne s'allume qu'après confirmation (enregistrement et rappel déjà vérifiés en a2 à a4). Identique à la 3.3.0-a7.
 - **3.3.0-a7** : plus de recherche de mise à jour dans l'appli (son ancien dépôt est archivé) : c'est SuperHub qui signale une nouvelle version. L'option `--no-update-check` est acceptée sans effet.
 **Gains X32 liés à la session LV1** : les gains s'enregistrent avec la session de la LV1 et reviennent avec elle.
 - **Enregistrer la session dans la LV1** (Save, Save As, ou *Yes* à « Save changes? ») : l'appli garde aussitôt, sous le nom de la session, les gains, le 48 V, les noms et le **routing** de toutes les consoles connectées. Rien à faire en plus ; une **notification** le confirme (ou prévient si aucune console n'était lue).
