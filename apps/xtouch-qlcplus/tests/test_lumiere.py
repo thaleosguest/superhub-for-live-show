@@ -31,7 +31,8 @@ def main():
     sent = [[], []]
     core = Hote(units=[Unit("X-TOUCH", "main"), Unit("X-TOUCH-EXT", "ext")], actif="lumiere",
                 sortie=lambda u, m: sent[u].append(m), log=lambda *a: None)
-    lum = ModeLumiere(ext_a_gauche=True, lien=qlc.LienQlc("127.0.0.1", fq.port, log=lambda *a: None))
+    lum = ModeLumiere(ext_a_gauche=True, lien=qlc.LienQlc("127.0.0.1", fq.port, log=lambda *a: None),
+                      transport="cuelist")                # transport de la cue list (la séquence : test_memoires)
     core.ajouter(lum)
     lum.demarrer()
 

@@ -6,9 +6,9 @@
     py build.py --sans-hub … --sans-installeur   # un module seul, pour l'essayer sans réinstaller SuperHub
 
 Sources des modules : dans ce dépôt, apps\\<app> (chemins modifiables) :
-  --switch      apps\\switch            (0.6.0, ex super bridge)
+  --switch      apps\\switch            (0.6.1, ex super bridge)
   --xtouch      apps\\xtouch-lv1        (0.9.9, X-Touch – LV1)
-  --xtouchqlc   apps\\xtouch-qlcplus    (0.2.0)
+  --xtouchqlc   apps\\xtouch-qlcplus    (0.3.0)
   --gainrecall  apps\\x32-gain-recall   (3.3.0)
   --pusharena   apps\\push-arena        (0.2.4, ex pxr ; venv Python 3.12 à lui : apps\\push-arena\\.venv, voir
                                         apps\\push-arena\\requirements-lock.txt)

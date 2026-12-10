@@ -7,6 +7,9 @@
   une scène de console son ; la lumière façon grandMA (executors, pages, cue list et GO) ne change pas.
 - Rangées par banks de 8 (``PAR_BANK``) dans un fichier JSON (``%APPDATA%\\SuperHub\\xtouch_qlcplus_memoires.json``
   par défaut : gardé si SuperHub est désinstallé). Un fader disparu de QLC+ depuis l'enregistrement est ignoré.
+- **Séquence** (façon grandMA, demande de Joseph du 2026-12-10) : toutes les mémoires dans l'ordre (1.1 … 1.8, 2.1 …,
+  vides sautées). GO = suivante, GO- = précédente, GO rapide = suivante sans fondu ; la molette vise une mémoire
+  (affichée, pas jouée), GO y va ; F1-F8 = aller directement à une mémoire (GOTO), la séquence repart de là.
 - **Fondu** : celui des réglages (``memoires`` / ``fondu``), ou le sien si on l'a réglé (F tenu + molette, comme le
   temps d'une cue sur grandMA) ; gardé quand la mémoire est réenregistrée.
 """
@@ -118,7 +121,8 @@ class Memoires:
         self.annoncer = annoncer or (lambda texte: None)
         self.log = log or (lambda *a: None)
         self.bank = 1
-        self.dernier = None                               # (bank, n°) rappelée en dernier (LED)
+        self.dernier = None                               # (bank, n°) rappelée en dernier = cue en cours (LED)
+        self.curseur = None                               # (bank, n°) visée à la molette : prochain GO
         self.fondu = None                                 # (t0, durée, {id: (départ, arrivée)})
         self.lache = set()                                # faders touchés pendant le fondu : laissés à la main
         self.t_pas = 0.0
@@ -152,11 +156,56 @@ class Memoires:
             self.annoncer("NOTHING TO STORE - no executor fader in QLC+")
             return
         self.banque.poser(self.bank, n, {i: v for i, (v, _) in f.items()}, {i: nom for i, (_, nom) in f.items()})
-        self.dernier, self.change = (self.bank, n), True
+        self.change = True
         self.annoncer("STORED %d.%d (%d faders)" % (self.bank, n, len(f)))
         self.log("Mémoire %d.%d enregistrée : %d faders" % (self.bank, n, len(f)))
 
-    def rappeler(self, n, now):
+    # -- séquence -----------------------------------------------------------------------------------------------
+    def ordre(self):
+        return sorted((b, n) for b, mems in self.banque.banks.items() for n, m in mems.items() if m["faders"])
+
+    def _voisine(self, depuis, sens):
+        lst = self.ordre()
+        if depuis is None:
+            return lst[0] if lst and sens > 0 else None
+        apres = [k for k in lst if (k > depuis if sens > 0 else k < depuis)]
+        return (apres[0] if sens > 0 else apres[-1]) if apres else None
+
+    def suivante(self):
+        return self.curseur or self._voisine(self.dernier, 1)
+
+    def go(self, now, sens=1, fondu=True):
+        """GO (sens 1) / GO- (sens -1) ; ``fondu`` False = sans fondu. GO va à la mémoire visée s'il y en a une."""
+        cible = self.curseur if sens > 0 and self.curseur else self._voisine(self.dernier, sens)
+        self.curseur, self.change = None, True
+        if cible is None:
+            self.annoncer("END OF SEQUENCE" if sens > 0 else "START OF SEQUENCE")
+            return
+        self.bank = cible[0]
+        self.rappeler(cible[1], now, None if fondu else 0.0)
+
+    def viser(self, pas):
+        """Molette : déplace la mémoire visée (rien n'est joué) ; True si elle a bougé."""
+        lst = self.ordre()
+        if not lst:
+            self.annoncer("NO MEMORY - SAVE + F1-F8 to store")
+            return False
+        depart = self.curseur or self.dernier
+        if depart in lst:
+            i = lst.index(depart) + pas
+        else:                                             # rien en cours (ou mémoire disparue) : depuis sa place
+            pos = 0 if depart is None else len([k for k in lst if k < depart])
+            i = pos + (pas - 1 if pas > 0 else pas)
+        self.curseur, self.change = lst[max(0, min(len(lst) - 1, i))], True
+        return True
+
+    def stop(self):
+        """STOP : le fondu s'arrête où il en est ; la mémoire visée est oubliée."""
+        if self.fondu is not None:
+            self.annoncer("FADE STOPPED")
+        self.fondu, self.curseur, self.change = None, None, True
+
+    def rappeler(self, n, now, duree=None):
         cle = (self.bank, n)
         m = self.banque.lire(*cle)
         if not m or not m["faders"]:
@@ -168,11 +217,13 @@ class Memoires:
         if not trajets:
             self.annoncer("MEMORY %d.%d: its faders are gone from QLC+" % cle)
             return
-        self.dernier, self.change, self.lache = cle, True, set()
-        duree = self.fondu_de(*cle)
+        self.dernier, self.curseur, self.change, self.lache = cle, None, True, set()
+        duree = self.fondu_de(*cle) if duree is None else duree
         self.fondu, self.t_pas = (now, duree, trajets), 0.0
-        self.annoncer("RECALL %d.%d%s%s" % (cle + (" (fade %.1f s)" % duree if duree else "",
-                                                   " - %d faders missing" % absents if absents else "")))
+        apres = self._voisine(cle, 1)
+        self.annoncer("RECALL %d.%d%s%s - next %s" % (cle + (" (fade %.1f s)" % duree if duree else "",
+                                                             " - %d faders missing" % absents if absents else "",
+                                                             "%d.%d" % apres if apres else "none")))
         self.log("Mémoire %d.%d rappelée : %d faders (%d absents)" % (cle + (len(trajets), absents)))
         self._pas(now)
 

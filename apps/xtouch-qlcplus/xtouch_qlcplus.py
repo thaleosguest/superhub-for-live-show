@@ -27,7 +27,9 @@ from xq.journal import log, ouvrir  # noqa: E402
 from xq.mode_lumiere import ModeLumiere  # noqa: E402
 from xq.qlc import LienQlc  # noqa: E402
 
-VERSION = "0.2.0"                                  # 0.2.0 : mémoires et banks (F1-F8, SAVE, CANCEL, ◄ CHANNEL ►)
+VERSION = "0.3.0"                                  # 0.3.0 : séquence de mémoires (PLAY = GO, REW = GO-…),
+#                                                    messages aussi en bas à droite de l'écran du PC
+#                                                    0.2.0 : mémoires et banks (F1-F8, SAVE, ◄ CHANNEL ►)
 #                                                    0.1.0 : sortie du super bridge 0.4.0 (mode Lumière, bandeau)
 ID_HUB = "xtouch-qlcplus"
 MUTEX = "Local\\pavjs_xtouch_qlcplus"
@@ -58,7 +60,7 @@ class App:
             except OSError as e:
                 log("Réglages pas écrits (%s) : valeurs par défaut à chaque lancement." % e)
         self.ui = queue.Queue()
-        self.hub = self.hote = self.mode = self.thread = self.tray = self.bandeau = None
+        self.hub = self.hote = self.mode = self.thread = self.tray = self.bandeau = self.notif = None
         self.t_fin = time.monotonic() + a.seconds if a.seconds else None
 
     def demarrer(self):
@@ -67,7 +69,7 @@ class App:
         m = cfg["memoires"]
         banque = memoires.Banque(m["fichier"] or memoires.fichier_defaut(), log=log)
         self.mode = ModeLumiere(lien=LienQlc(cfg["qlc"]["ip"], cfg["qlc"]["port"], log=log), log=log, banque=banque,
-                                fondu=m["fondu"])
+                                fondu=m["fondu"], transport=cfg["transport"])
         self.hote = hote.Hote(self.hub, log=log)
         self.hote.ajouter(self.mode)
         self.thread = threading.Thread(target=self._run, daemon=True, name="hote")
@@ -131,6 +133,12 @@ class App:
             except Exception as e:                        # noqa: BLE001 — jamais bloquant pour la surface
                 log("Bandeau à l'écran : %r (coupé)" % e)
                 self.bandeau = None
+        if self.notif and self.mode:
+            try:
+                self.notif.maj(self.mode.notification(time.monotonic()))
+            except Exception as e:                        # noqa: BLE001 — jamais bloquant pour la surface
+                log("Notification à l'écran : %r (coupée)" % e)
+                self.notif = None
         if self.t_fin and time.monotonic() > self.t_fin:
             self.root.quit()
             return
@@ -153,6 +161,14 @@ class App:
                 self.bandeau = bandeau.BandeauEcran(self.root, lambda: fenetres_win.rect_de(exe), log=log)
             except Exception as e:                        # noqa: BLE001 — jamais bloquant pour la surface
                 log("Bandeau à l'écran impossible : %r" % e)
+        if not err and self.cfg["notif_ecran"]:           # messages des mémoires en bas à droite de l'écran
+            from xq import notif
+            import fenetres_win
+            exe = self.cfg["fenetre_qlc"] or "qlcplus5.exe"
+            try:
+                self.notif = notif.NotifEcran(self.root, lambda: fenetres_win.rect_de(exe), log=log)
+            except Exception as e:                        # noqa: BLE001 — jamais bloquant pour la surface
+                log("Notification à l'écran impossible : %r" % e)
         superhub_client.ecouter_arret(ID_HUB, lambda: self.ui.put("quitter"))
         self.rapport = superhub_client.Rapporteur(ID_HUB)
         self.rapport.demarrer(self._etat_hub)

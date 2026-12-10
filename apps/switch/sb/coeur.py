@@ -26,6 +26,8 @@
   - rafraîchissement : toutes les RAFRAICHIR s, position de tous les faders du mode affiché renvoyée, sauf sous le
     doigt ou bougés depuis moins de CALME_GESTE s ;
   - ces renvois ne comptent pas pour la garde moteur (la X-Touch ne renvoie pas ce que fait son moteur) ;
+  - surface en USB (``Unit.usb``, 0.6.1) : ni rattrapage ni rafraîchissement — l'USB ne perd rien, et chaque
+    position renvoyée fait claquer le moteur (« un bruit toutes les 3 s », Joseph, 2026-12-10) ;
   - les paquets perdus venant des X-Touch sont notés au journal (qualité du Wi-Fi ; ceux vers la X-Touch ne se
     voient pas).
 - **Réinitialisation** (« resync », 0.3.9, demande de Joseph du 2026-12-02) : SHIFT + SMPTE/BEATS (X-Touch
@@ -144,6 +146,8 @@ class Coeur:
             self._rappeler(unit, msg[0] & 0x0F)           # rattrapage d'un paquet perdu
 
     def _rappeler(self, unit, ch):
+        if getattr(self.units[unit], "usb", False):
+            return                                        # USB : rien de perdu, rien à rattraper
         t = time.monotonic()
         self.rappels[(unit, ch)] = [t + d for d in RAPPELS]
 
@@ -528,6 +532,8 @@ class Coeur:
             if now - self.t_rafraichi >= RAFRAICHIR:
                 self.t_rafraichi = now
                 for u in range(len(self.units)):
+                    if getattr(self.units[u], "usb", False):
+                        continue                          # USB : pas de rafraîchissement (bruit des moteurs)
                     for ch in sorted(self.modes[self.actif].images[u].faders):
                         if now - self.geste.get((u, ch), 0.0) >= CALME_GESTE and (u, ch) not in self.muets_cles():
                             self._moteurs(u, ch)

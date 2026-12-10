@@ -44,7 +44,17 @@ def test_banque(dossier):
     assert open(abime).read() == "{pas du json"
 
 
+def test_notif():
+    from xq import notif
+    assert notif.genre("RECALL 1.2 - next 1.3") == "ok" and notif.genre("STORED 1.1 (17 faders)") == "ok"
+    assert notif.genre("MEMORY 2.1 EMPTY - SAVE + key to store") == "attention"
+    assert notif.genre("QLC+ OFFLINE - nothing done") == "attention" and notif.genre("BANK 2") == "info"
+    z = notif.zone_travail()
+    assert z is None or (z[2] > z[0] and z[3] > z[1]), z
+
+
 def main():
+    test_notif()
     dossier = tempfile.mkdtemp(prefix="xq_mem_")
     try:
         test_banque(dossier)
@@ -119,7 +129,7 @@ def essai(dossier):
         assert m["noms"][100] == "Exec 1"
         assert attendre(lambda: "STORED 1.1 (17 faders)" in lcd(core, MAIN, 56)), lcd(core, MAIN, 56)
         assert json.load(open(chemin))["banks"]["1"]["1"]["faders"]["100"] == 255, "écrit sur disque"
-        assert attendre(lambda: led(F1)), "LED F1 = dernière mémoire"
+        assert not led(F1), "enregistrer ne change pas la mémoire en cours (comme Store sur grandMA)"
 
         # 1.2 : tout à 0 sauf Exec 2 à 200
         fader(EXT, 0, 0)
@@ -127,7 +137,7 @@ def essai(dossier):
         fader(EXT, 1, 200)
         assert attendre(lambda: fq.valeurs.get(100) == 0 and fq.valeurs.get(101) == 200), fq.valeurs
         stocker(2)
-        assert attendre(lambda: lum.mem.banque.lire(1, 2) and led(F1 + 1) and not led(F1))
+        assert attendre(lambda: lum.mem.banque.lire(1, 2))
 
         # rappel 1.1 en fondu (0,4 s) : QLC+ et moteurs
         fq.recu.clear()
@@ -182,6 +192,56 @@ def essai(dossier):
         assert attendre(lambda: lum.mem.bank == 1 and led(CH_R)), "une mémoire plus loin (bank 2)"
         appuyer(CH_L)
         assert attendre(lambda: lum.mem.bank == 1), "pas de bank 0"
+
+        # séquence façon grandMA : PLAY = GO, REW = GO-, FF = GO sans fondu, STOP, molette = mémoire visée
+        PLAY, REW, FF, STOP = 0x5E, 0x5B, 0x5C, 0x5D
+        assert lum.mem.ordre() == [(1, 1), (1, 2), (2, 5)], lum.mem.ordre()
+        assert lum.mem.dernier == (1, 1), lum.mem.dernier
+        appuyer(PLAY)
+        assert attendre(lambda: lum.mem.dernier == (1, 2)), "GO : 1.1 -> 1.2"
+        appuyer(PLAY)
+        assert attendre(lambda: lum.mem.dernier == (2, 5) and lum.mem.bank == 2), "GO : 1.2 -> 2.5 (bank suivie)"
+        assert attendre(lambda: "RECALL 2.5" in lcd(core, MAIN, 56) and "next none" in lcd(core, MAIN, 56)), \
+            lcd(core, MAIN, 56)
+        appuyer(PLAY)
+        assert attendre(lambda: "END OF SEQUENCE" in lcd(core, MAIN, 56)), lcd(core, MAIN, 56)
+        assert lum.mem.dernier == (2, 5)
+        appuyer(REW)
+        assert attendre(lambda: lum.mem.dernier == (1, 2) and lum.mem.bank == 1), "GO- : 2.5 -> 1.2"
+        assert attendre(lambda: led(F1 + 1)), "LED F2 = mémoire en cours"
+        assert attendre(lambda: lum.images[MAIN].cc.get(0x40) == ord("2")
+                        and lum.images[MAIN].cc.get(0x41) == ord("1") | 0x40), "timecode : « 1.2 » à droite"
+        appuyer(REW)
+        assert attendre(lambda: lum.mem.dernier == (1, 1))
+        appuyer(REW)
+        assert attendre(lambda: "START OF SEQUENCE" in lcd(core, MAIN, 56)), lcd(core, MAIN, 56)
+
+        # molette : vise sans jouer, PLAY clignote, GO y va
+        assert attendre(lambda: lum.mem.fondu is None and not lum.a_envoyer), "fondu de 1.1 fini"
+        for _ in range(2):
+            core.poster("in", MAIN, 0xB0, 0x3C, 0x01, 0)
+        assert attendre(lambda: lum.mem.curseur == (2, 5)), lum.mem.curseur
+        assert attendre(lambda: ">> GO : 2.5" in lcd(core, MAIN, 56)), lcd(core, MAIN, 56)
+        assert lum.mem.dernier == (1, 1) and lum.mem.fondu is None and not lum.a_envoyer, "rien joué"
+        assert lum._go_en_attente(), "PLAY clignote (GO en attente)"
+        assert lum.notification(time.monotonic()).startswith("MEMORY 1.1   >> GO : 2.5"), "écran du PC"
+        appuyer(PLAY)
+        assert attendre(lambda: lum.mem.dernier == (2, 5) and lum.mem.curseur is None), "GO va à la visée"
+        assert attendre(lambda: (lum.notification(time.monotonic()) or "").startswith("RECALL 2.5")), \
+            lum.notification(time.monotonic())
+        assert lum.notification(time.monotonic() + 10) is None, "notification finie après quelques secondes"
+
+        # FF : GO sans fondu ; STOP : arrête un fondu en cours
+        appuyer(REW)
+        assert attendre(lambda: lum.mem.dernier == (1, 2) and lum.mem.fondu is None)
+        appuyer(FF)
+        assert attendre(lambda: lum.mem.dernier == (2, 5) and "RECALL 2.5" in lcd(core, MAIN, 56)), "FF = GO"
+        assert lum.mem.fondu is None and "fade" not in lcd(core, MAIN, 56), "sans fondu : " + lcd(core, MAIN, 56)
+        appuyer(REW)                                      # 1.2 : fondu 0,4 s (défaut de ce test)
+        assert attendre(lambda: lum.mem.fondu is not None)
+        appuyer(STOP)
+        assert attendre(lambda: lum.mem.fondu is None and "FADE STOPPED" in lcd(core, MAIN, 56)), lcd(core, MAIN, 56)
+        assert not any(t.startswith("60|") for t in fq.recu), "la cue list de QLC+ n'est plus pilotée"
 
         # QLC+ perdu : rien à rappeler, annoncé
         fq.couper_clients()

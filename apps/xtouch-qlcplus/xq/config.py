@@ -17,6 +17,9 @@ DEFAUT = {
     "fenetre_qlc": "qlcplus5.exe",                  # exe de QLC+ : sa fenêtre porte le bandeau
     # mémoires motorisées de la X-Touch (xq/memoires.py) : fondu du rappel (s), fichier ("" = %APPDATA%\SuperHub)
     "memoires": {"fondu": 0.0, "fichier": ""},       # 0 s = net, comme une cue neuve sur grandMA
+    # PLAY / REW / FF / STOP et molette : "memoires" (séquence de mémoires, façon grandMA) ou "cuelist" (QLC+)
+    "transport": "memoires",
+    "notif_ecran": True,                            # messages des mémoires aussi en bas à droite de l'écran du PC
 }
 
 
@@ -79,4 +82,6 @@ def verifier(cfg):
     m = cfg["memoires"]
     if not isinstance(m["fondu"], (int, float)) or not 0 <= m["fondu"] <= 60:
         err.append("Memories: invalid fade « %s » (0-60 s)" % m["fondu"])
+    if cfg["transport"] not in ("memoires", "cuelist"):
+        err.append("Transport: « %s » must be memoires or cuelist" % cfg["transport"])
     return err

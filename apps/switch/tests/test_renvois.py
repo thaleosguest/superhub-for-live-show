@@ -104,6 +104,20 @@ def main():
     coeur.RAFRAICHIR = 99.0
     assert bytes((0xE8, 0x00, 0x50)) in li.sent[MAIN], li.sent[MAIN]
 
+    # 3 bis. surface en USB : ni rattrapage ni rafraîchissement (chaque renvoi fait claquer le moteur)
+    core.units[EXT].usb = True
+    li.sent = [[], []]
+    rec.ecrire(EXT, (0xE0 | 2, 0x00, 0x22))
+    tourner(core, 0.1)
+    assert li.sent[EXT].count(bytes((0xE0 | 2, 0x00, 0x22))) == 1, "USB : envoyé une fois, pas renvoyé"
+    coeur.RAFRAICHIR = 0.0
+    li.sent = [[], []]
+    tourner(core)
+    coeur.RAFRAICHIR = 99.0
+    assert not [m for m in li.sent[EXT] if m[0] & 0xF0 == 0xE0], "USB : pas rafraîchi : %s" % li.sent[EXT]
+    assert bytes((0xE8, 0x00, 0x50)) in li.sent[MAIN], "la X-Touch en réseau reste rafraîchie"
+    core.units[EXT].usb = False
+
     # 4. paquets perdus notés au journal
     li.perdus = 4
     tourner(core, 0.1)

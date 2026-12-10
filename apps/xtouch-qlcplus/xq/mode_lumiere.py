@@ -35,6 +35,8 @@ Mémoires motorisées (``memoires.py``, 2026-12-10) : la position de tous les fa
 | F tenu + molette | temps de fondu de cette mémoire (0,1 s par cran jusqu'à 3 s, puis 0,5 s, puis 1 s) |
 | SAVE tenu + F1 à F8 | enregistrer la position actuelle des faders d'executors dans cette mémoire |
 | ◄ CHANNEL ► | bank de mémoires précédente / suivante |
+| PLAY / REW / FF / STOP | séquence de mémoires (réglage ``transport`` = "memoires", défaut) : GO, GO-, GO sans fondu,
+  arrêt du fondu ; la molette vise une mémoire (prochain GO). Avec "cuelist" : cue list de QLC+ (tableau du haut) |
 | LED | F = dernière mémoire rappelée ou enregistrée ; ◄ CHANNEL ► = bank possible de ce côté |
 """
 import time
@@ -146,8 +148,9 @@ def _faders_visibles(frame):
 class ModeLumiere(Mode):
     nom, titre = "lumiere", "LIGHTS"
 
-    def __init__(self, ext_a_gauche=True, lien=None, log=None, banque=None, fondu=0.0):
+    def __init__(self, ext_a_gauche=True, lien=None, log=None, banque=None, fondu=0.0, transport="memoires"):
         super().__init__()
+        self.transport = transport                        # "memoires" : séquence de mémoires ; "cuelist" : QLC+
         self.ext_a_gauche, self.lien = ext_a_gauche, lien
         self.log = log or (lambda *a: None)
         self.strips = []                                  # n° d'executor -> (unité, tranche)
@@ -236,6 +239,17 @@ class ModeLumiere(Mode):
     def _annoncer(self, texte):
         self.annonce, self.t_annonce, self.dirty = texte, time.monotonic(), True
         self.log("Lumière : %s" % texte)
+
+    def notification(self, now):
+        """Message pour l'écran du PC (``notif.py``) : celui de l'écran de la X-Touch, ou None. Lu depuis le fil
+        de tkinter (lectures simples)."""
+        if self.transport == "memoires" and self.t_curseur and now - self.t_curseur < AFFICHE_CURSEUR:
+            cur, vise = self.mem.dernier, self.mem.curseur
+            if vise:
+                return "MEMORY %s   >> GO : %d.%d" % (("%d.%d" % cur if cur else "-",) + vise)
+        if self.t_annonce and now - self.t_annonce < ANNONCE:
+            return self.annonce
+        return None
 
     def etat(self):
         if not self.lien:
@@ -443,6 +457,9 @@ class ModeLumiere(Mode):
                 f = [n for n in range(NOTE_F1, NOTE_F1 + PAR_BANK) if n in self.tenus]
                 if f:                                     # F tenu + molette : fondu de cette mémoire
                     self.mem.regler_fondu(f[0] - NOTE_F1 + 1, pas)
+                elif self.transport == "memoires":
+                    if self.mem.viser(pas):
+                        self.t_curseur, self.t_annonce, self.dirty = now, 0.0, True
                 else:
                     self._molette(pas, now)
             return
@@ -499,6 +516,14 @@ class ModeLumiere(Mode):
             return
         if d1 in (NOTE_BANK_L, NOTE_BANK_R) and self.frame:
             self.lien.envoyer("%d|%s" % (self.frame["id"], "PREV_PG" if d1 == NOTE_BANK_L else "NEXT_PG"))
+        elif self.transport == "memoires" and d1 in (NOTE_PLAY, NOTE_FF, NOTE_REW, NOTE_STOP):
+            self.t_curseur = 0.0
+            if d1 == NOTE_STOP:
+                self.mem.stop()
+            elif not self.en_ligne:
+                self._annoncer("QLC+ OFFLINE - nothing done")
+            else:
+                self.mem.go(now, -1 if d1 == NOTE_REW else 1, fondu=d1 != NOTE_FF)
         elif self.cuelist and d1 == NOTE_PLAY:
             self._go()
         elif self.cuelist and d1 in (NOTE_REW, NOTE_FF, NOTE_STOP):
@@ -602,6 +627,9 @@ class ModeLumiere(Mode):
                 self._cc(u, CC_RING + ch, 0x20 | pos if pos else 0, force)
             if not self.en_ligne and unit.kind == "main" and self.lien:
                 bot = ("QLC+ OFFLINE %s:%d" % (self.lien.host, self.lien.port)).center(56)[:56]
+            elif unit.kind == "main" and self.transport == "memoires" and self.t_curseur and self.mem.curseur:
+                cur = "%d.%d" % self.mem.dernier if self.mem.dernier else "-"
+                bot = ("MEMORY %s   >> GO : %d.%d" % ((cur,) + self.mem.curseur)).center(56)[:56]
             elif unit.kind == "main" and self.t_annonce:
                 bot = self.annonce.center(56)[:56]
             elif unit.kind == "main" and self.t_curseur and self.curseur is not None:
@@ -656,10 +684,22 @@ class ModeLumiere(Mode):
 
     def _go_en_attente(self):
         """GO a autre chose à faire que « cue suivante » : reprise après pause, ou saut vers la cue visée."""
+        if self.transport == "memoires":
+            return bool(self.en_ligne and self.mem.curseur)
         return bool(self.en_ligne and self.cuelist and (self.statut == PAUSE or self.curseur is not None))
 
     def _transport(self, u, force):
         """LED de transport = état de la conduite (cue list principale)."""
+        if self.transport == "memoires":                  # PLAY : fondu en cours (clignote : mémoire visée)
+            allume = {
+                NOTE_STOP: NOTE_STOP in self.tenus,
+                NOTE_PLAY: (self.phase == 0) if self._go_en_attente() else self.mem.fondu is not None,
+                NOTE_FF: NOTE_FF in self.tenus,
+                NOTE_REW: NOTE_REW in self.tenus,
+            }
+            for note, oui in allume.items():
+                self._led(u, note, oui, force)
+            return
         cl = bool(self.en_ligne and self.cuelist)
         allume = {
             NOTE_STOP: cl and self.statut == STOPPE or NOTE_STOP in self.tenus,
@@ -686,10 +726,15 @@ class ModeLumiere(Mode):
 
     def _segments(self, u, force):
         page = (self.frame.get("currentPage", 0) + 1) if self.frame else 1
-        cue = "%d" % (self.cue + 1) if self.cuelist and self.cue >= 0 else ""
-        if self.curseur is not None:                      # cue en cours à gauche, cue visée à droite
-            cue = "%-3s %3d" % (cue, self.curseur + 1)
-        cue = "%3d%7s" % (self.mem.bank, cue)             # 3 chiffres de gauche : bank de mémoires
+        if self.transport == "memoires":                  # mémoire en cours (n.n), visée à droite
+            cue = "%d.%d" % self.mem.dernier if self.mem.dernier else ""
+            if self.mem.curseur:
+                cue = _seg_gauche(cue, 3) + _seg_droite("%d.%d" % self.mem.curseur, 4)
+        else:
+            cue = "%d" % (self.cue + 1) if self.cuelist and self.cue >= 0 else ""
+            if self.curseur is not None:                  # cue en cours à gauche, cue visée à droite
+                cue = "%-3s %3d" % (cue, self.curseur + 1)
+        cue = "%3d" % self.mem.bank + _seg_droite(cue, 7)  # 3 chiffres de gauche : bank de mémoires
         a = seg_codes("%2d" % page, 2)
         codes = [(CC_ASSIGN_L, a[0]), (CC_ASSIGN_R, a[1])]
         t = seg_codes(cue, 10)
@@ -697,6 +742,19 @@ class ModeLumiere(Mode):
         for cc, v in codes:
             if force or self.images[u].cc.get(cc) != v:
                 self.ecrire(u, (0xB0, cc, v))
+
+
+def _chiffres(texte):
+    """Nombre de chiffres du 7 segments : un « . » se pose sur le chiffre d'avant."""
+    return len(texte) - sum(1 for i, c in enumerate(texte) if c == "." and i > 0)
+
+
+def _seg_droite(texte, n):
+    return " " * max(0, n - _chiffres(texte)) + texte
+
+
+def _seg_gauche(texte, n):
+    return texte + " " * max(0, n - _chiffres(texte))
 
 
 def _int(s, defaut):

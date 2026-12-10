@@ -30,7 +30,7 @@ from sb.journal import log, ouvrir  # noqa: E402
 from sb import liaison as L  # noqa: E402
 from sb.mode_relais import ModeRelais, TOUCHES_LV1  # noqa: E402
 
-VERSION = "0.6.0"                                # 0.3 : Lumière sur QLC+ ; 0.3.2 : saut de cue fiable ; 0.3.3-0.3.4 : SuperHub ; 0.3.5 : fenêtre devant ; 0.3.6 : bascule lente et sûre (gel, mains, recalcul, moteurs), garde moteur, moteurs rattrapés et rafraîchis ; 0.3.7 : compte à rebours de la bascule, aussi dans l'overlay de XTouch-LV1 (0.9.3) ; 0.3.8 : LED allumée tant qu'une touche assignée est appuyée ; 0.3.9 : réinitialisation (SHIFT + SMPTE/BEATS, action Resync) ; 0.4.0 : X-Touch en USB ou en réseau, au choix par surface ; 0.5.0 : Lumière = app X-Touch – QLC+ (relais 9311), bascule seulement vers une app présente, et automatique si l'app affichée s'arrête ; 0.6.0 : renommé Switch (switch.json, Switch.exe)
+VERSION = "0.6.1"                                # 0.6.1 : en USB, plus de positions de faders renvoyées (bruit des moteurs toutes les 3 s) ; 0.3 : Lumière sur QLC+ ; 0.3.2 : saut de cue fiable ; 0.3.3-0.3.4 : SuperHub ; 0.3.5 : fenêtre devant ; 0.3.6 : bascule lente et sûre (gel, mains, recalcul, moteurs), garde moteur, moteurs rattrapés et rafraîchis ; 0.3.7 : compte à rebours de la bascule, aussi dans l'overlay de XTouch-LV1 (0.9.3) ; 0.3.8 : LED allumée tant qu'une touche assignée est appuyée ; 0.3.9 : réinitialisation (SHIFT + SMPTE/BEATS, action Resync) ; 0.4.0 : X-Touch en USB ou en réseau, au choix par surface ; 0.5.0 : Lumière = app X-Touch – QLC+ (relais 9311), bascule seulement vers une app présente, et automatique si l'app affichée s'arrête ; 0.6.0 : renommé Switch (switch.json, Switch.exe)
 MUTEX_COEUR ="Local\\pavjs_superbridge_coeur"
 
 
@@ -97,7 +97,12 @@ class App:
             via = bind or cartes.route_vers(d["ip"]) or "?"
             log("%s %s:%d (depuis %s)" % (d["name"], d["ip"], d["port"], via))
         self.liaison = L.construire(devices, bind_ip=bind, log=log)
-        self.core = Coeur([Unit(d["name"], d["kind"]) for d in devices], self.liaison, log=log)
+        units = []
+        for d in devices:
+            u = Unit(d["name"], d["kind"])
+            u.usb = d.get("liaison", L.RESEAU) == L.USB         # USB : ni rattrapage ni rafraîchissement des moteurs
+            units.append(u)
+        self.core = Coeur(units, self.liaison, log=log)
         extra = {"ext_a_gauche": x["ext_a_gauche"]}       # côté de l'Extender, pour la disposition des apps
         self.core.ajouter(ModeRelais("lumiere", "LIGHTS", "X-Touch - QLC+", cfg["lumiere"]["ip"], cfg["lumiere"]["port"],
                                      extra=extra, log=log))
