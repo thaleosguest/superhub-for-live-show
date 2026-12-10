@@ -27,7 +27,7 @@ w5 = b.write_state(None, 0, now=1002.7)
 t5 = open(state_path, encoding="utf-8").read()
 print("write_state :", (w1, w2, w3, w4, w5), repr(t1), repr(t4), repr(t5))
 ok = ok and (w1, w2, w3, w4, w5) == (True, False, True, True, True)
-ok = ok and t1 == "ab\tB\nbpatch\t3\nt\t1000\n" and t4.startswith("ab\tA\nbpatch\t0\n") and t5.startswith("ab\t?\n")
+ok = ok and t1 == "ab\tB\nbpatch\t3\nsel\t-1\nt\t1000\n" and t4.startswith("ab\tA\nbpatch\t0\n") and t5.startswith("ab\t?\n")
 
 # 2. pont complet
 TMP = tempfile.mkdtemp()
@@ -102,6 +102,6 @@ try:
 except OSError:
     st = None
 print("lv1_state.txt :", repr(st))
-ok = ok and bool(st) and st.startswith("ab\t?\nbpatch\t0\nt\t") and abs(int(st.split("\t")[-1]) - time.time()) < 10
+ok = ok and bool(st) and st.startswith("ab\t?\nbpatch\t0\nsel\t-1\nt\t") and abs(int(st.split("\t")[-1]) - time.time()) < 10
 print("OK" if ok else "ÉCHEC")
 sys.exit(0 if ok else 1)

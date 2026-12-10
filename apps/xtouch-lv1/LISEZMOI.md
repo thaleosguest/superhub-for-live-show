@@ -418,9 +418,20 @@ SuperHub (redit toutes les 20 s tant que ça dure, « REAPER RECORDING: OK again
 - **REAPER DISK: 20 min left** : moins de 30 min d'enregistrement avec les pistes armées (orange), moins de 10 min
   (rouge). Calcul en WAV 24 bits à la fréquence du pilote ;
 - **REAPER DISK: 3.0 GB free** : rien d'armé et moins de 5 Go libres (orange) ;
-- **REAPER AUDIO: device lost** : REAPER a perdu son pilote audio (pilote SoundGrid coupé, par exemple), en rouge.
+- **REAPER AUDIO: device lost** : REAPER a perdu son pilote audio pendant une lecture ou un enregistrement (pilote
+  SoundGrid coupé, par exemple), en rouge, jusqu'à son retour. À l'arrêt, REAPER ferme lui-même son pilote quand il
+  n'est pas au premier plan : ce n'est pas une alerte.
 
 REAPER doit être relancé une fois après la mise à jour pour charger le nouveau `lv1_scenes.lua`.
+
+## Sélection croisée LV1 ↔ REAPER (0.9.8)
+
+- Une entrée sélectionnée sur la LV1 (ou avec Select / ◄ CHANNEL ► de la X-Touch) sélectionne **sa piste dans
+  REAPER**, et la montre dans la vue des pistes et dans le mixer.
+- Une piste de la LV1 cliquée dans REAPER sélectionne l'entrée sur la X-Touch, et sur l'écran de la LV1 si elle est
+  dans la couche affichée (le pont clique la LV1, comme pour Select).
+- Seules les entrées ont une piste REAPER : un groupe, un aux ou une piste REAPER qui n'est pas de la LV1 ne change
+  rien de l'autre côté. Il faut relancer REAPER une fois après la mise à jour (nouveau `lv1_scenes.lua`).
 
 ## DISPLAY et SAVE
 

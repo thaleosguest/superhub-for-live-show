@@ -160,13 +160,19 @@ end
 
 -- Virtual soundcheck : suit A / B (voir en tête). b_done = passage en B déjà traité pour cet épisode B.
 local state_t, b_done = 0, false
+local lv1_sel = nil                    -- R3 : dernière sélection LV1 lue (nil au départ : simple référence)
 
 local function follow_state()
   local now = reaper.time_precise()
   if now - state_t < 0.25 then return end
   state_t = now
   local prev = ab
-  ab = C.lv1_state(EX).ab
+  local st = C.lv1_state(EX)
+  ab = st.ab
+  if st.sel ~= nil and st.sel ~= lv1_sel then           -- R3 : sélection changée sur la LV1 / la X-Touch
+    if lv1_sel ~= nil and st.sel >= 0 then C.select_input(st.sel) end
+    lv1_sel = st.sel
+  end
   local play = reaper.GetPlayState()
   local recording = play & 4 == 4
   if ab == "B" then
@@ -210,8 +216,8 @@ local function follow_xtouch()
     xt_last = ""                                           -- pas encore de fichier : toute commande sera nouvelle
   end
   if now - health_t >= 2 then health, health_t = C.health(), now end
-  local text = string.format("arm\t%d\nmon\t%d\nmsg\t%d\t%s\n", C.all_on("I_RECARM") and 1 or 0,
-                             C.all_on("I_RECMON") and 1 or 0, rs_n, rs_msg) .. health
+  local text = string.format("arm\t%d\nmon\t%d\nmsg\t%d\t%s\nsel\t%d\n", C.all_on("I_RECARM") and 1 or 0,
+                             C.all_on("I_RECMON") and 1 or 0, rs_n, rs_msg, C.selected_input()) .. health
   if text ~= rs_text or now - rs_t >= 2 then
     local f = io.open(RS_FILE, "w")
     if f then

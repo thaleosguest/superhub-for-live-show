@@ -73,7 +73,7 @@ from bridge.lv1_watch import FollowsView, LV1Clicker, LayerModeWatcher, ViewFoll
 from bridge.buttons import layer_leds, view_leds, ButtonControl
 from bridge.reaper import TransportControl, ACT_REAPER_SAVE_AS, AppControl, ReaperKeys
 
-VERSION = "0.9.7"
+VERSION = "0.9.8"
 # Dossier des fichiers de Joseph (réglages, courbe, journaux, reaper/) : à côté de l'exe une fois compilé (build.py)
 HERE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 COLOR_FILE = os.path.join(HERE, "xtouch_couleurs.json")
@@ -1602,6 +1602,7 @@ class App:
         self.shown_view = None
         self.woke = []                   # message reçu pendant l'attente de fin de tour, traité au début du suivant
         self.tracks_sent = 0.0
+        self.vsc_state = (None, 0)          # (entrées sur B, canaux hors diagonale B) pour lv1_state.txt
         self.diag_t, self.diag_warn = 0.0, None   # dernière vérification de la diagonale B, alerte affichée
         self.diag_bad = None             # canaux dont l'entrée B sort de la diagonale (None : inconnu)
         self.recall_until, self.recall_sent, self.recall_touched = 0.0, 0.0, None
@@ -2108,6 +2109,18 @@ class App:
         # FLIP = sends on fader (comme SEND) ; SHIFT tenu : FLIP montre A/B (allumée = entrées sur B)
         xt.set_main_led(NOTE_FLIP, bool(on_b) if sends.shift else sends.mode_led(now))
 
+    def select_from_reaper(self, track):
+        """R3 : piste sélectionnée dans REAPER -> sélection du pont (LED Select, écrans) et clic sur la LV1 (si le pont
+        clique la LV1, --clic-lv1) ; tranche hors de la couche affichée par la LV1 : clic refusé (journal)."""
+        with self.state.lock:
+            if track == self.state.selected:
+                return
+            self.state.selected = track
+        JOURNAL.mark("sélection depuis REAPER : %s" % (track,))
+        clic = getattr(self.buttons, "lv1", None) if self.buttons is not None else None
+        if clic is not None:
+            clic.select(track)
+
     def reaper_say(self, text):
         """Réponse de REAPER (ou refus) aux touches WRITE / READ / TRIM : notification de l'overlay + écrans."""
         JOURNAL.mark("REAPER : %s" % text)
@@ -2185,7 +2198,17 @@ class App:
                 with state.lock:
                     on_b = state.on_b
                 bad = self.diag_bad if overlay else diagonal_problems(state)
-                self.scene_bridge.write_state(on_b, len(bad) if (on_b and bad) else 0)
+                self.vsc_state = (on_b, len(bad) if (on_b and bad) else 0)
+            # R3 sélection croisée : la sélection du pont (LV1 lue à l'écran, Select de la X-Touch) part aussitôt
+            with state.lock:
+                sel = state.selected
+            self.scene_bridge.write_state(*self.vsc_state, sel=sel[1] if sel and sel[0] == 0 else -1)
+            while True:                                        # piste cliquée dans REAPER -> sélection LV1
+                try:
+                    ch = self.scene_bridge.selections.get_nowait()
+                except queue.Empty:
+                    break
+                self.select_from_reaper((0, ch))
             while True:                                        # bouton VSC de REAPER -> User Key Flip AB
                 try:
                     cmd = self.scene_bridge.commands.get_nowait()

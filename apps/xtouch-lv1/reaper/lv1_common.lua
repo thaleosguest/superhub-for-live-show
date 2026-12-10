@@ -143,7 +143,7 @@ local seen_t, seen_at = nil, nil            -- dernier « t » lu et heure local
 -- {ab = "A" | "B" | nil (inconnu), bpatch = n}
 function M.lv1_state(dir, now, wall)
   now = now or reaper.time_precise()
-  local st = {ab = nil, bpatch = 0}
+  local st = {ab = nil, bpatch = 0, sel = nil}
   local text = M.read(dir .. "lv1_state.txt")
   if not text then return st end
   local kv = {}
@@ -159,6 +159,7 @@ function M.lv1_state(dir, now, wall)
   if not seen_at or now - seen_at > M.STATE_MAX_AGE then return st end
   if kv.ab == "A" or kv.ab == "B" then st.ab = kv.ab end
   st.bpatch = tonumber(kv.bpatch) or 0
+  st.sel = tonumber(kv.sel)                -- R3 : entrée LV1 sélectionnée (0-based), -1 = autre chose / rien
   return st
 end
 
@@ -319,6 +320,10 @@ end
 -- Lignes ajoutées à reaper_state.txt pour X-Touch – LV1 (qui juge et alerte) :
 --   « disk\tMo libres\tcanaux armés\tfréquence » (dossier d'enregistrement du projet ; -1 = inconnu),
 --   « rec\t0|1 » (enregistrement en cours), « audio\t1|0\tnom du pilote » (pilote audio ouvert ou perdu).
+-- « audio 0 » seulement si l'audio s'arrête PENDANT une lecture / un enregistrement (ou dans les 5 s qui suivent), puis
+-- jusqu'à son retour : REAPER ferme aussi son pilote à l'arrêt quand il n'est pas au premier plan (option « Close audio
+-- device when stopped and application is inactive ») -> fausse alerte toutes les 20 s chez Joseph le 2026-12-10.
+local audio_lost, rolling_t, last_dev = false, -100, ""
 function M.health()
   local free = -1
   if reaper.GetFreeDiskSpaceForRecordPath then
@@ -336,11 +341,35 @@ function M.health()
   sr = tonumber(ok and sr or "") or 48000
   local running = 1
   if reaper.Audio_IsRunning then running = reaper.Audio_IsRunning() end
+  local now = reaper.time_precise()
+  if reaper.GetPlayState() & 5 ~= 0 then rolling_t = now end          -- lecture (1) ou enregistrement (4)
+  if running ~= 0 then audio_lost = false elseif now - rolling_t < 5 then audio_lost = true end
   local _, dev = reaper.GetAudioDeviceInfo("IDENT_IN", "")
   dev = (dev or ""):gsub("[\t\r\n]", " ")
+  if dev ~= "" then last_dev = dev else dev = last_dev end           -- pilote fermé : nom vide, on garde le dernier vu
   local rec = (reaper.GetPlayState() & 4 == 4) and 1 or 0
   return string.format("disk\t%d\t%d\t%d\nrec\t%d\naudio\t%d\t%s\n", free, ch, math.floor(sr), rec,
-                       running ~= 0 and 1 or 0, dev)
+                       audio_lost and 0 or 1, dev)
+end
+
+-- ── R3 sélection croisée LV1 <-> REAPER (2026-12-10) ─────────────────────────────────────────────────────────────
+-- Entrée LV1 (0-based) de la 1re piste sélectionnée, -1 si aucune ou si elle n'est pas une piste de la LV1.
+function M.selected_input()
+  local tr = reaper.GetSelectedTrack(0, 0)
+  if not tr then return -1 end
+  local ok, v = reaper.GetSetMediaTrackInfo_String(tr, "P_EXT:lv1_in", "", false)
+  return (ok and tonumber(v)) or -1
+end
+
+-- Sélectionne SEULE la piste de l'entrée LV1 ch et la montre (vue des pistes et mixer). Rend vrai si fait.
+function M.select_input(ch)
+  local tr = M.tagged_tracks()[ch]
+  if not tr then return false end
+  if M.selected_input() == ch and reaper.CountSelectedTracks(0) == 1 then return true end
+  reaper.SetOnlyTrackSelected(tr)
+  reaper.Main_OnCommand(40913, 0)          -- Track: Vertical scroll selected tracks into view
+  reaper.SetMixerScroll(tr)
+  return true
 end
 
 return M

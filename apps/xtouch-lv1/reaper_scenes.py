@@ -35,6 +35,7 @@ STATE_EVERY = 2.0                         # s : état réécrit même sans chang
 COMMANDS = ("flip",)                      # commandes acceptées de REAPER
 XT_CMD_FILE, RS_FILE = "xtouch_cmd.txt", "reaper_state.txt"   # touches WRITE / READ / TRIM (2026-12-09)
 XT_COMMANDS = ("arm", "mon", "sync")
+SEL_ECHO = 3.0                            # s : R3, sélection renvoyée par REAPER après la nôtre = écho
 RS_MAX_AGE = 6.0                          # s : reaper_state.txt inchangé depuis plus longtemps = REAPER arrêté
 
 # R2 sécurité d'enregistrement (2026-12-10) : seuils des alertes
@@ -89,6 +90,8 @@ class SceneBridge:
         self.reaper_arm = self.reaper_mon = False
         self._rs_text, self._rs_seen = None, None
         self.rs = None                       # dernier reaper_state.txt complet (R2 : santé de l'enregistrement)
+        self.selections = queue.Queue()      # R3 : entrée LV1 (0-based) sélectionnée dans REAPER, à chaque changement
+        self.sel_sent = {}                   # R3 : entrée -> instant où le pont l'a envoyée (écho de REAPER ignoré)
         self._xt_seq = int(time.time() * 1000)
         threading.Thread(target=self._watch, daemon=True).start()
 
@@ -134,14 +137,15 @@ class SceneBridge:
                 kv[k] = v
         return (kv, text) if "t" in kv and "arm" in kv and "mon" in kv else (None, None)
 
-    def write_state(self, ab, bpatch, now=None):
+    def write_state(self, ab, bpatch, now=None, sel=-1):
         """État A/B de la LV1 pour REAPER (lv1_state.txt) : ab = True (B) / False (A) / None (inconnu), bpatch =
-        nombre de canaux hors diagonale B. Réécrit au changement, sinon toutes les STATE_EVERY s."""
+        nombre de canaux hors diagonale B, sel = entrée LV1 sélectionnée (0-based, -1 = autre chose ; R3).
+        Réécrit au changement, sinon toutes les STATE_EVERY s."""
         now = time.time() if now is None else now
-        key = ("?" if ab is None else ("B" if ab else "A"), int(bpatch or 0))
+        key = ("?" if ab is None else ("B" if ab else "A"), int(bpatch or 0), int(sel))
         if key == self._state_last and now - self._state_t < STATE_EVERY:
             return False
-        text = "ab\t%s\nbpatch\t%d\nt\t%d\n" % (key[0], key[1], int(now))
+        text = "ab\t%s\nbpatch\t%d\nsel\t%d\nt\t%d\n" % (key[0], key[1], key[2], int(now))
         path = os.path.join(self.folder, STATE_FILE)
         try:
             with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
@@ -149,8 +153,10 @@ class SceneBridge:
             os.replace(path + ".tmp", path)
         except OSError:
             return False
-        if key != self._state_last:
-            self.mark("-> Reaper état LV1 : entrées sur %s, diagonale B : %d hors place" % key)
+        if key[2] != (self._state_last or (0, 0, None))[2] and key[2] >= 0:
+            self.sel_sent[key[2]] = now                  # REAPER va la renvoyer : ce n'est pas un clic dans REAPER
+        if key[:2] != (self._state_last or ())[:2]:
+            self.mark("-> Reaper état LV1 : entrées sur %s, diagonale B : %d hors place" % key[:2])
         self._state_last, self._state_t = key, now
         return True
 
@@ -227,6 +233,7 @@ class SceneBridge:
         last_cmd = last_cmd[0] if last_cmd else None
         rs, _ = self._read_rs()              # réponse déjà là au démarrage : ancienne, pas réaffichée
         last_msg = rs["msg"].split("\t")[0] if rs and "msg" in rs else None
+        last_sel = rs.get("sel") if rs else None     # sélection déjà là au démarrage : simple référence
         while not self.stop_flag:
             time.sleep(self.poll)
             rs, text = self._read_rs()
@@ -235,6 +242,13 @@ class SceneBridge:
                     self._rs_text, self._rs_seen = text, time.monotonic()
                 self.reaper_arm, self.reaper_mon = rs["arm"] == "1", rs["mon"] == "1"
                 self.rs = rs
+                sel = rs.get("sel")
+                if sel is not None and sel != last_sel:
+                    echo = time.time() - self.sel_sent.get(int(sel) if sel.lstrip("-").isdigit() else -1, -99) < SEL_ECHO
+                    if last_sel is not None and not echo and sel.lstrip("-").isdigit() and int(sel) >= 0:
+                        self.selections.put(int(sel))
+                        self.mark("<- Reaper : piste sélectionnée = entrée LV1 %d" % (int(sel) + 1))
+                    last_sel = sel
                 n, _, msg = rs.get("msg", "").partition("\t")
                 if n and n != last_msg:
                     last_msg = n
