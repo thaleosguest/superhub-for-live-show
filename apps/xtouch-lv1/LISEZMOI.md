@@ -21,15 +21,17 @@ VSC – REAPER, X-Touch – LV1, X-Touch – QLC+, Push – Arena). L'installeur
 Dans SuperHub, X-Touch – LV1 est lancé par le hub (avec `--sans-gain-recall --sans-reaper-lv1` : le hub lance aussi
 Gain Recall et VSC – REAPER).
 
-**Lancer XTouch-LV1** : raccourci XTouch-LV1. Windows demande les droits administrateur (pour que la LV1 suive BANK et
-la sélection). Pas de fenêtre noire : icône près de l'horloge (clic droit > Quitter XTouch-LV1 ; messages dans `xtouch_console.txt`).
-Les mises à jour arrivent avec SuperHub (c'est lui qui signale une nouvelle version). À la fin de
-l'installation, le bouton **Lancer XTouch-LV1** le démarre directement. Les X-Touch peuvent être branchées après :
-il les attend. Il trouve la LV1 tout seul et se reconnecte si elle redémarre. Dans la LV1 : retirer le contrôleur
-Mackie de System Inventory.
+**Lancer X-Touch – LV1** : depuis SuperHub (**Start** sur sa carte, ou **Start all**) ; les droits administrateur
+viennent du hub (pour que la LV1 suive BANK et la sélection). Ses options se règlent dans **Settings** de la carte.
+Lancé seul, sans SuperHub (dépannage) : `%LOCALAPPDATA%\Programs\SuperHub\modules\xtouch-lv1\XTouch-LV1.exe`,
+Windows demande les droits administrateur ; pas de fenêtre noire : icône près de l'horloge (clic droit > Quitter ;
+messages dans `xtouch_console.txt`). Un seul maître par X-Touch : arrêter celui du hub d'abord. Les mises à jour
+arrivent avec SuperHub (c'est lui qui signale une nouvelle version). Les X-Touch peuvent être branchées après : il les
+attend. Il trouve la LV1 tout seul et se reconnecte si elle redémarre. Dans la LV1 : retirer le contrôleur Mackie de
+System Inventory.
 
-Options : sans argument = `--clic-lv1 --attendre` ; les options de `xtouch_lv1_display.py` restent possibles dans un
-raccourci (ex. `XTouch-LV1.exe --clic-lv1 --attendre --pilote TracksLive-FL`). Réglage du rappel de pistes : bouton
+Options : sans argument = `--clic-lv1 --attendre` ; les options de `xtouch_lv1_display.py` restent possibles en
+lancement seul (ex. `XTouch-LV1.exe --clic-lv1 --attendre --pilote TracksLive-FL`). Réglage du rappel de pistes : bouton
 ADJUST à l'écran, ou `XTouch-LV1.exe --overlay --reglage`.
 
 ## Test 1 : la LV1 donne-t-elle les couleurs et les vumètres ?
