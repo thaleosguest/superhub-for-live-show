@@ -1,6 +1,6 @@
 """Lecture / écriture de quelques valeurs d'un YAML « en blocs » SANS toucher au reste (commentaires, alignement).
 
-Juste ce qu'il faut pour config.yaml de pxr (sections, sous-clés, éléments de liste « - ») : pas de PyYAML dans le
+Juste ce qu'il faut pour config.yaml de Push – Arena (sections, sous-clés, éléments de liste « - ») : pas de PyYAML dans le
 hub, et un vrai YAML réécrit perdrait les commentaires de Joseph. Chemin = suite de clés (str) et d'index (int) :
 ``("arena", "host")``, ``("mcu", 0, "enabled")``.
 """

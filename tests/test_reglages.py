@@ -128,7 +128,7 @@ check("qlc : IP refusée", any("10.0.0.300" in e for e in pq.valider()))
 
 # 4. page pxr : config.yaml dans un faux %APPDATA%, commentaires gardés, adresses récentes
 from superhub import profils, yamlligne as Y  # noqa: E402
-from superhub.reglages import PagePxr, PageXTouch  # noqa: E402
+from superhub.reglages import PagePushArena, PageXTouch  # noqa: E402
 YAML = ("arena:\n  host: 100.64.0.10          # arena-pc par Tailscale\n  port: 8080\n"
         "push2:\n  enabled: true\n  display: true\n"
         "mcu:\n  - name: xtouch\n    enabled: false            # super bridge\n    transport: usb\n"
@@ -138,7 +138,7 @@ os.makedirs(os.path.join(appdata, "push-xtouch-resolume"))
 vieux_cy = os.path.join(appdata, "push-xtouch-resolume", "config.yaml")     # nom d'avant l'étape 4
 open(vieux_cy, "w", encoding="utf-8", newline="").write(YAML)
 os.environ["APPDATA"] = appdata
-pp = PagePxr(M.Module([d for d in M.definitions() if d["id"] == "push-arena"][0], tmp, print))
+pp = PagePushArena(M.Module([d for d in M.definitions() if d["id"] == "push-arena"][0], tmp, print))
 cy = os.path.join(appdata, "push-arena", "config.yaml")
 check("pxr : lu", pp.host.currentText() == "100.64.0.10" and pp.port.value() == 8080 and not pp.xtouch.isChecked())
 check("pxr : réglages copiés dans push-arena", open(cy, encoding="utf-8", newline="").read() == YAML)

@@ -46,7 +46,7 @@ APP = "SuperHub for LV1/QLC+/ARENA"
 RACCOURCI = "SuperHub for LV1-QLC+-ARENA.lnk"     # « / » interdit dans un nom de fichier
 ANCIENS_RACCOURCIS = ("SuperHub for Live Show.lnk",)
 ANCIENS_EXES = {"SuperBridge", "PushXTouchResolume"}    # modules d'avant la 0.2.0
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
@@ -67,7 +67,7 @@ APPS = [
     ("reaper", "VSC – REAPER", "REAPER " + vr.REAPER_VERSION, ("vsc-reaper",), r"vsc-reaper\reaper.exe"),
     ("xtouch-lv1", "X-Touch – LV1", "0.9.5", ("xtouch-lv1", "switch"), r"xtouch-lv1\XTouch-LV1.exe"),
     ("xtouch-qlcplus", "X-Touch – QLC+", "0.1.0", ("xtouch-qlcplus", "switch"), r"xtouch-qlcplus\XTouch-QLCplus.exe"),
-    ("push-arena", "Push – Arena", "0.2.3", ("push-arena",), r"push-arena\Push-Arena.exe"),
+    ("push-arena", "Push – Arena", "0.2.4", ("push-arena",), r"push-arena\Push-Arena.exe"),
 ]
 IDS = [a[0] for a in APPS]
 

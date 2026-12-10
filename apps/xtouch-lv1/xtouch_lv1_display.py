@@ -1626,7 +1626,7 @@ class App:
         if getattr(sys, "frozen", False) and already_running():      # AVANT le journal de sortie : un 2e lancement
             return 0                                                 # écrasait xtouch_console.txt du 1er (18/10)
         redirect_output_to_log()
-        # SuperHub for Live Show (0.9.2) : arrêt propre sur son ordre (= « Quitter », écrans remis à zéro) et, lancé par
+        # SuperHub (0.9.2) : arrêt propre sur son ordre (= « Quitter », écrans remis à zéro) et, lancé par
         # le hub, état envoyé chaque seconde (superhub_client.py, copie du dépôt superhub). Lancé seul : rien ne change.
         superhub_client.ecouter_arret("xtouch-lv1", STOP.set)
         self.hub_rapport = superhub_client.Rapporteur("xtouch-lv1").demarrer(self.hub_etat)

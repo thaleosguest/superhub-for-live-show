@@ -1,6 +1,6 @@
 """Renommage du 2026-12-10 (push-xtouch-resolume -> Push – Arena) : réglages de l'ancien dossier copiés, jamais
 déplacés ; sans ancien dossier, ceux d'origine."""
-from pxr import paths
+from push_arena import paths
 
 
 def test_reglages_repris_de_l_ancien_dossier(tmp_path, monkeypatch):

@@ -125,7 +125,7 @@ DEFAUTS = [
         "exe": PROGRAMS + r"\push-arena\Push-Arena.exe",
         "detect": {"mutex": "Local\\push-xtouch-resolume"},          # ancien nom gardé (voir en tête)
         "arret": {"evenement": "Local\\push-arena-quit"},
-        "journal": [r"%APPDATA%\push-arena\logs\pxr.log"],
+        "journal": [r"%APPDATA%\push-arena\logs\push-arena.log"],
         # Arena sur CE PC seulement (aujourd'hui il tourne sur arena-pc) : désactivé par défaut
         "compagnon": {"nom": "Resolume Arena", "actif": False, "exe": r"C:\Program Files\Resolume Arena\Arena.exe",
                       "args": []},
@@ -270,7 +270,7 @@ def definitions(reglages=None):
 
 def definitions_demo(python, racine):
     """Mode --demo : les 4 modules remplacés par des faux (superhub.factice), pour essayer la fenêtre sans matériel.
-    pxr et Gain Recall ont un arrêt propre (événement), les deux autres sont arrêtés de force, comme les vrais."""
+    Push – Arena et Gain Recall ont un arrêt propre (événement), les deux autres sont arrêtés de force, comme les vrais."""
     out = []
     for d in definitions():
         verrou = "Local\\SuperHubDemo_" + d["id"]

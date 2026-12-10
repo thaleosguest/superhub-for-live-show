@@ -19,7 +19,7 @@ PXR = {"host": ("arena", "host"), "port": ("arena", "port"), "push": ("push2", "
        "ecran": ("push2", "display"), "xtouch": ("mcu", 0, "enabled")}
 
 
-def _pxr_chemin():
+def _chemin_push_arena():
     from . import modules as M
     return M.config_push_arena()
 
@@ -54,7 +54,7 @@ def _complet(C, cfg):
     return C["_fusion"](copy.deepcopy(C["DEFAUT"]), copy.deepcopy(cfg))
 
 
-def capturer(reglages, gestionnaire, chemin_pxr=None):
+def capturer(reglages, gestionnaire, chemin_push_arena=None):
     """Instantané de l'état courant (pour « Save as profile »)."""
     p = {"actifs": {m.id: m.actif for m in gestionnaire.modules},
          "modules": {k: {c: v for c, v in o.items() if c != "actif"}
@@ -66,7 +66,7 @@ def capturer(reglages, gestionnaire, chemin_pxr=None):
             except ValueError:
                 pass
     try:
-        with open(chemin_pxr or _pxr_chemin(), encoding="utf-8", newline="") as f:
+        with open(chemin_push_arena or _chemin_push_arena(), encoding="utf-8", newline="") as f:
             t = f.read()
         p["push-arena"] = {k: Y.lire(t, chemin) for k, chemin in PXR.items()}
     except OSError:
@@ -74,7 +74,7 @@ def capturer(reglages, gestionnaire, chemin_pxr=None):
     return p
 
 
-def appliquer(profil, reglages, gestionnaire, chemin_pxr=None):
+def appliquer(profil, reglages, gestionnaire, chemin_push_arena=None):
     """Rappelle un profil. Renvoie la liste des modules dont les réglages ont changé (à redémarrer s'ils tournent)."""
     from . import modules as M
     changes = set()
@@ -109,7 +109,7 @@ def appliquer(profil, reglages, gestionnaire, chemin_pxr=None):
             C["enregistrer"](chemin, voulu)
             changes.add(mid)
     if "push-arena" in profil:
-        chemin = chemin_pxr or _pxr_chemin()
+        chemin = chemin_push_arena or _chemin_push_arena()
         try:
             with open(chemin, encoding="utf-8", newline="") as f:
                 t0 = f.read()

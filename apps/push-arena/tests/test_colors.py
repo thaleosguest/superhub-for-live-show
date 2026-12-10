@@ -1,5 +1,5 @@
-from pxr.colors import XT, rgb_to_xtouch
-from pxr.config import Mapping
+from push_arena.colors import XT, rgb_to_xtouch
+from push_arena.config import Mapping
 
 from conftest import Rig
 

@@ -1,7 +1,7 @@
 import pytest
 
-from pxr.config import Config
-from pxr.settings_edit import parse_address, recent_hosts, remember_host, set_arena_address
+from push_arena.config import Config
+from push_arena.settings_edit import parse_address, recent_hosts, remember_host, set_arena_address
 import yaml
 from pathlib import Path
 

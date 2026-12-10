@@ -2,10 +2,10 @@
 import json
 import socket
 
-from pxr.app import Status
-import pxr  # noqa: F401  (rend visible le code commun du dépôt)
+from push_arena.app import Status
+import push_arena  # noqa: F401  (rend visible le code commun du dépôt)
 from superhub_client import Rapporteur
-from pxr.tray import hub_state
+from push_arena.tray import hub_state
 
 
 class FakeGateway:
@@ -34,7 +34,7 @@ def test_push_absent_orange():
 
 def test_passerelle_en_erreur_rouge():
     niveau, texte, details = hub_state(FakeGateway(Status(arena=True), alive=False, error="OSError: x"))
-    assert niveau == "rouge" and "error" in texte and details[0] == ("Arena", "error (see pxr log)")
+    assert niveau == "rouge" and "error" in texte and details[0] == ("Arena", "error (see the Push – Arena log)")
 
 
 def test_x_touch_desactivee_absente_des_details():
@@ -53,4 +53,4 @@ def test_envoi_au_hub():
 
 
 def test_sans_hub_rien():
-    assert not Rapporteur("pxr", adresse="").actif
+    assert not Rapporteur("push_arena", adresse="").actif

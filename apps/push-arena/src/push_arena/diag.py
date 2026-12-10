@@ -1,4 +1,4 @@
-"""Diagnostic de l'accès à Arena (pxr --check, menu « Diagnostic » de l'icône) : moins de 5 s au total.
+"""Diagnostic de l'accès à Arena (push_arena --check, menu « Diagnostic » de l'icône) : moins de 5 s au total.
 
 Étapes : nom d'hôte -> port TCP du webserver -> API REST (/api/v1/product) -> WebSocket (composition reçue).
 Chaque étape qui échoue donne un indice. L'OSC n'est pas testé : la passerelle n'utilise que le webserver.

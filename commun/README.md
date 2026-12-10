@@ -18,7 +18,7 @@ Ce dossier n'est pas un paquet : il est ajouté au chemin de Python, et les apps
 `import superhub_client`, etc.
 
 - **Depuis les sources** : chaque app ajoute ce dossier au chemin au démarrage (`_commun.py` de X-Touch – LV1 et de
-  Gain Recall, `sb/__init__.py` de Switch, `xq/__init__.py` de X-Touch – QLC+, `pxr/__init__.py`,
+  Gain Recall, `sb/__init__.py` de Switch, `xq/__init__.py` de X-Touch – QLC+, `push_arena/__init__.py`,
   `superhub/__init__.py`).
 - **Compilée** : `build.py` donne ce dossier à PyInstaller (`--paths`) ; le code est alors dans l'exe.
 

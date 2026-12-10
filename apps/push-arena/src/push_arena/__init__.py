@@ -2,7 +2,7 @@
 import os as _os
 import sys as _sys
 
-__version__ = "0.2.3"
+__version__ = "0.2.4"
 
 # Depuis les sources : code commun du dépôt SuperHub (dossier commun\, dont superhub_client). Compilé : déjà dedans.
 _COMMUN = _os.path.normpath(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "..", "..", "..",

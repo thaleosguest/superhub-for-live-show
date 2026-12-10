@@ -2,7 +2,7 @@
 
 Pastille verte = Arena et tous les contrôleurs connectés ; orange = il en manque ; rouge = Arena injoignable.
 Réglages : %APPDATA%\\push-arena\\config.yaml et mapping.yaml (« Redémarrer » les relit).
-Journal : %APPDATA%\\push-arena\\logs\\pxr.log
+Journal : %APPDATA%\\push-arena\\logs\\push-arena.log
 """
 from __future__ import annotations
 
@@ -21,9 +21,9 @@ from .config import Config, Mapping, load_config, load_mapping
 from .icon import make_icon
 from .paths import APP_ID, APP_NAME, MUTEX, ensure_user_config, log_dir, user_dir
 from .settings_edit import LOCAL, parse_address, recent_hosts, remember_host, write_arena_address
-from superhub_client import Rapporteur, lance_par_hub  # code commun du dépôt (rendu visible par pxr/__init__)
+from superhub_client import Rapporteur, lance_par_hub  # code commun du dépôt (rendu visible par push_arena/__init__)
 
-log = logging.getLogger("pxr.tray")
+log = logging.getLogger("push_arena.tray")
 _mutex = None
 
 
@@ -90,7 +90,7 @@ def setup_logging(level: str) -> None:
     root = logging.getLogger()
     for h in list(root.handlers):
         root.removeHandler(h)
-    h = logging.handlers.RotatingFileHandler(log_dir() / "pxr.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    h = logging.handlers.RotatingFileHandler(log_dir() / "push-arena.log", maxBytes=1_000_000, backupCount=3, encoding="utf-8")
     h.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
     root.addHandler(h)
     root.setLevel(level.upper())
@@ -159,7 +159,7 @@ def hub_state(gw: Gateway) -> tuple[str, str, list[tuple[str, str]]]:
 
     where = f" {s.arena_where}" if s.arena_where else ""
     if gw.error:
-        arena = "error (see pxr log)"
+        arena = "error (see the Push – Arena log)"
     elif s.arena:
         arena = f"connected{where}" + (f" — {s.composition}" if s.composition else "")
     else:
@@ -249,7 +249,7 @@ def main() -> int:
         return "  ·  ".join(f"{name} : {_yn(ok)}" for name, ok in s.mcu.items()) or "X-Touch : désactivée"
 
     def open_log(_icon, _item) -> None:
-        os.startfile(log_dir() / "pxr.log")
+        os.startfile(log_dir() / "push-arena.log")
 
     def open_settings(_icon, _item) -> None:
         os.startfile(user_dir())

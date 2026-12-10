@@ -45,7 +45,7 @@ def mutex_existe(nom):
 
 
 def signaler(nom_evenement):
-    """Signale un événement Windows nommé (arrêt propre de pxr). True si l'événement existait."""
+    """Signale un événement Windows nommé (arrêt propre de Push – Arena). True si l'événement existait."""
     if not WIN:
         return False
     k32 = _k32()

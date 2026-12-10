@@ -1,4 +1,4 @@
-"""Test : contrat SuperHub for Live Show (0.9.2).
+"""Test : contrat SuperHub (0.9.2).
 - état envoyé au hub (App.hub_etat) : démarrage, LV1 attendue, X-Touch perdue, tout connecté, Gain Recall / REAPER ;
 - envoi UDP au hub (superhub_client.Rapporteur) ;
 - arrêt propre : l'événement Local\\superhub-xtouch-lv1-quit signalé -> STOP (= « Quitter », écrans remis à zéro).

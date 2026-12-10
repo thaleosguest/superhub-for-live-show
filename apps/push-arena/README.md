@@ -1,4 +1,4 @@
-# push-xtouch-resolume
+# Push – Arena (ex push-xtouch-resolume)
 
 Passerelle temps réel entre **Resolume Arena** et deux contrôleurs, **Ableton Push 2** et **Behringer X-Touch** (mode MCU) :
 déclenchement des clips, colonnes et decks, opacités, effets composition, tempo, avec les retours d'Arena
@@ -6,25 +6,24 @@ déclenchement des clips, colonnes et decks, opacités, effets composition, temp
 
 Spécification : [SPEC.md](SPEC.md). Résultats des essais matériels : [spikes/COMPTE_RENDU.md](spikes/COMPTE_RENDU.md).
 
-## Installation avec l'installateur (recommandé)
+## Installation
 
-1. Lancer `PushXTouchResolume_Setup_0.1.0.exe` (aucun droit administrateur requis), puis **Installer**.
-   Le programme va dans `%LOCALAPPDATA%\Programs\push-xtouch-resolume`, avec un raccourci dans le menu Démarrer
-   et, en option, sur le bureau et au démarrage de Windows.
-2. Dans Arena : **Preferences → MIDI**, décocher *Ableton Push 2* et la X-Touch ; **Preferences → Webserver**,
+Push – Arena s'installe avec **SuperHub** (`SuperHub_Setup_<version>.exe`, case *Push – Arena*) : le programme va
+dans `%LOCALAPPDATA%\Programs\SuperHub\modules\push-arena`, ses réglages dans `%APPDATA%\push-arena` (ceux de
+l'ancien `%APPDATA%\push-xtouch-resolume` y sont copiés au premier lancement, l'ancien dossier ne bouge pas).
+
+1. Dans Arena : **Preferences → MIDI**, décocher *Ableton Push 2* et la X-Touch ; **Preferences → Webserver**,
    activer *Webserver & REST API* (port 8080).
-3. La passerelle tourne en arrière-plan avec une **icône près de l'horloge**. La pastille est verte quand tout est
-   connecté, orange s'il manque un contrôleur, rouge si Arena est injoignable. Clic droit pour voir :
-   - l'état d'Arena, du Push 2 (MIDI + écran) et de la X-Touch ;
-   - **Ouvrir le journal** (`%APPDATA%\push-xtouch-resolume\logs\pxr.log`) ;
-   - **Ouvrir les réglages** (`config.yaml` et `mapping.yaml` dans `%APPDATA%\push-xtouch-resolume`), puis
-     **Redémarrer** pour les appliquer ;
-   - **Quitter** (éteint les LED et remet la palette d'usine du Push).
+2. Dans SuperHub : **Start** sur la carte *Push – Arena*. Son état (Arena, Push 2, X-Touch) est sur la carte ;
+   **Settings** règle l'adresse d'Arena et l'écran du Push ; **Log** ouvre le journal
+   (`%APPDATA%\push-arena\logs\push-arena.log`).
+3. Lancée seule (sans SuperHub), la passerelle a sa propre **icône près de l'horloge** : pastille verte quand tout
+   est connecté, orange s'il manque un contrôleur, rouge si Arena est injoignable ; clic droit pour l'état,
+   **Ouvrir le journal**, **Ouvrir les réglages** (`config.yaml` et `mapping.yaml`) puis **Redémarrer**, et
+   **Quitter** (éteint les LED et remet la palette d'usine du Push).
 
-Mise à jour : relancer un installateur plus récent, qui arrête proprement la passerelle et garde les réglages.
-Désinstallation : *Paramètres Windows → Applications*. Les réglages sont gardés, sauf si la case est cochée.
-
-Pour fabriquer l'installateur : `.venv\Scripts\python.exe packaging\build.py`, qui produit `dist\PushXTouchResolume_Setup_<version>.exe`.
+Mises à jour : avec SuperHub (il signale une nouvelle version). Pour fabriquer le contenu compilé seul :
+`.venv\Scripts\python.exe packaging\build.py` (le `build.py` de SuperHub l'appelle).
 
 ## Arena sur une autre machine (mode réseau)
 
@@ -44,7 +43,7 @@ New-NetFirewallRule -DisplayName "Resolume Webserver" -Direction Inbound -Protoc
 
 (Remplacer 8080 par le port réel. Il n'y a pas de règle OSC à ajouter : la passerelle n'utilise pas l'OSC.)
 
-**Sur le PC de la passerelle :** dans `config.yaml` (installé : `%APPDATA%\push-xtouch-resolume\config.yaml`) :
+**Sur le PC de la passerelle :** dans `config.yaml` (installé : `%APPDATA%\push-arena\config.yaml`) :
 
 ```yaml
 arena:
@@ -53,13 +52,13 @@ arena:
   reconnect: {initial_delay_ms: 500, max_delay_ms: 10000}
 ```
 
-Puis **Redémarrer** depuis l'icône. En console : `python -m pxr --host 192.168.1.50`.
+Puis **Redémarrer** depuis l'icône. En console : `python -m push_arena --host 192.168.1.50`.
 
 Plus simple : clic droit sur l'icône → **Adresse d'Arena**. Le sous-menu propose « Ce PC (127.0.0.1) », les
 adresses déjà utilisées et **Autre adresse…** (IP, nom ou `IP:port`). La passerelle vérifie l'adresse, l'enregistre
 dans `config.yaml` (seule la ligne `host:` change, commentaires conservés) et redémarre.
 
-**Diagnostic :** `python -m pxr --check`, ou **Diagnostic Arena** dans le menu de l'icône. En moins de 5 s, il teste
+**Diagnostic :** `python -m push_arena --check`, ou **Diagnostic Arena** dans le menu de l'icône. En moins de 5 s, il teste
 le nom d'hôte, le port du webserver, l'API REST et le WebSocket, et indique la piste à suivre si une étape échoue
 (pare-feu, webserver non activé, mauvais port…).
 
@@ -99,7 +98,7 @@ et par paramètre (la dernière valeur arrive toujours) ; clips et boutons parte
 ## Lancement
 
 ```powershell
-.\.venv\Scripts\python.exe -m pxr
+.\.venv\Scripts\python.exe -m push_arena
 ```
 
 Options : `--config config.yaml`, `--mapping mapping.yaml`, `--log-level DEBUG`,
@@ -148,7 +147,7 @@ Tout est redéfinissable dans [mapping.yaml](mapping.yaml), sans toucher au code
 ```
 
 ```
-src/pxr/
+src/push_arena/
   arena.py          client WebSocket Arena (reconnexion, souscriptions, actions)
   fake_arena.py     Arena simulée (--dry-run, tests)
   state.py          miroir local de la composition

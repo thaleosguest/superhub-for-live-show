@@ -1,4 +1,4 @@
-# Assignations. Noms des boutons : voir src/pxr/drivers/push2.py (BUTTON_CC) et src/pxr/drivers/mcu.py (NOTE_NAMES).
+# Assignations. Noms des boutons : voir src/push_arena/drivers/push2.py (BUTTON_CC) et src/push_arena/drivers/mcu.py (NOTE_NAMES).
 # Chemins de paramètres de couche : chemin dans l'objet couche de l'API Arena (ex. video.opacity, master,
 # transition.duration, audio.volume, bypassed, solo).
 

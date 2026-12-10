@@ -15,7 +15,7 @@ XT = {"vide": 0, "rouge": 1, "vert": 2, "jaune": 3, "bleu": 4, "violet": 5, "cya
 @lru_cache(maxsize=1)
 def push2_palette_entries() -> dict[int, tuple[int, int, int, int]]:
     """Palette d'usine lue sur le Push 2 de test au spike 4 (SysEx 0x04, firmware 1.0.71) : index -> r, g, b, w."""
-    raw = json.loads(resources.files("pxr.data").joinpath("push2_palette.json").read_text(encoding="utf-8"))
+    raw = json.loads(resources.files("push_arena.data").joinpath("push2_palette.json").read_text(encoding="utf-8"))
     return {int(i): (v["r"], v["g"], v["b"], v["w"]) for i, v in raw.items()}
 
 

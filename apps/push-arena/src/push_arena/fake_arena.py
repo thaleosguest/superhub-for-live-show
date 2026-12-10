@@ -18,7 +18,7 @@ log = logging.getLogger(__name__)
 
 
 def demo_composition() -> dict:
-    return json.loads(resources.files("pxr.data").joinpath("demo_composition.json").read_text(encoding="utf-8"))
+    return json.loads(resources.files("push_arena.data").joinpath("demo_composition.json").read_text(encoding="utf-8"))
 
 
 class FakeArena:

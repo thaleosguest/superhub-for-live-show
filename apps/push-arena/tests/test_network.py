@@ -5,13 +5,13 @@ import json
 
 import mido
 
-from pxr.arena import ArenaClient, ConnState
-from pxr.config import ArenaCfg, Mapping, load_config
-from pxr.drivers.mcu import McuDriver
-from pxr.drivers.push2 import Push2Driver, pad_note
-from pxr.engine import CommandThrottle, Engine, McuUnit
-from pxr.fake_arena import demo_composition
-from pxr.state import StateModel
+from push_arena.arena import ArenaClient, ConnState
+from push_arena.config import ArenaCfg, Mapping, load_config
+from push_arena.drivers.mcu import McuDriver
+from push_arena.drivers.push2 import Push2Driver, pad_note
+from push_arena.engine import CommandThrottle, Engine, McuUnit
+from push_arena.fake_arena import demo_composition
+from push_arena.state import StateModel
 
 from conftest import Rig, Wire
 from fake_arena_server import FakeArenaServer, wait_for

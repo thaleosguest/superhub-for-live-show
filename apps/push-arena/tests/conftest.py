@@ -1,12 +1,12 @@
 import mido
 import pytest
 
-from pxr.config import Mapping
-from pxr.drivers.mcu import McuDriver
-from pxr.drivers.push2 import Push2Driver
-from pxr.engine import Engine, McuUnit
-from pxr.fake_arena import FakeArena
-from pxr.state import StateModel
+from push_arena.config import Mapping
+from push_arena.drivers.mcu import McuDriver
+from push_arena.drivers.push2 import Push2Driver
+from push_arena.engine import Engine, McuUnit
+from push_arena.fake_arena import FakeArena
+from push_arena.state import StateModel
 
 
 class Wire:

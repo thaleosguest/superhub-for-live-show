@@ -1,8 +1,8 @@
 import mido
 
-from pxr.colors import scale
-from pxr.config import Mapping
-from pxr.drivers.push2 import CC_OF_BUTTON, ENCODER_CC, pad_note
+from push_arena.colors import scale
+from push_arena.config import Mapping
+from push_arena.drivers.push2 import CC_OF_BUTTON, ENCODER_CC, pad_note
 
 from conftest import Rig
 

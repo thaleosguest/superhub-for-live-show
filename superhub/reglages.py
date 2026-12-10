@@ -367,7 +367,7 @@ class PageQlc(QWidget):
 
 
 # ── page de Push – Arena (%APPDATA%\push-arena\config.yaml, commentaires gardés) ────────────────────────────────
-class PagePxr(QWidget):
+class PagePushArena(QWidget):
     titre = "Push – Arena"
     CHAMPS = {"host": ("arena", "host"), "port": ("arena", "port"), "push": ("push2", "enabled"),
               "ecran": ("push2", "display"), "xtouch": ("mcu", 0, "enabled"), "log": ("log_level",)}
@@ -1037,7 +1037,7 @@ class PageReaper(QWidget):
                     self.relancer.add(self.xt.id)
 
 
-PAGES = {"xtouch-qlcplus": PageQlc, "push-arena": PagePxr, "xtouch-lv1": PageXTouch, "gainrecall": PageGainRecall,
+PAGES = {"xtouch-qlcplus": PageQlc, "push-arena": PagePushArena, "xtouch-lv1": PageXTouch, "gainrecall": PageGainRecall,
          "reaper": PageReaper}
 
 

@@ -3,7 +3,7 @@
 - Programme : dossier de l'exe (dans SuperHub : modules\\push-arena), avec `defaults/` (config.yaml et
   mapping.yaml d'origine).
 - Réglages et journaux de l'utilisateur : %APPDATA%\\push-arena (gardés lors des mises à jour).
-- Renommée « Push – Arena » le 2026-12-10 (ex push-xtouch-resolume / pxr) : au 1er lancement, config.yaml et
+- Renommée « Push – Arena » le 2026-12-10 (ex push-xtouch-resolume / paquet « pxr ») : au 1er lancement, config.yaml et
   mapping.yaml de l'ancien dossier %APPDATA%\\push-xtouch-resolume sont COPIÉS (l'ancien ne bouge pas). Le verrou
   garde l'ancien nom : une ancienne passerelle lancée à côté est vue (une seule sur le Push 2).
 """
@@ -24,7 +24,7 @@ CONFIG_FILES = ("config.yaml", "mapping.yaml")
 def program_dir() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parents[2]          # dépôt : src/pxr/paths.py -> racine
+    return Path(__file__).resolve().parents[2]          # dépôt : src/push_arena/paths.py -> racine
 
 
 def defaults_dir() -> Path:

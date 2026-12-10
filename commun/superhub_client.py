@@ -1,4 +1,4 @@
-"""Contrat « mode hub » de SuperHub for Live Show, côté module — un seul fichier, bibliothèque standard seulement.
+"""Contrat « mode hub » de SuperHub, côté module — un seul fichier, bibliothèque standard seulement.
 
 Un seul exemplaire, dans le dossier ``commun`` du dépôt, partagé par le hub et les apps (super bridge, XTouch-LV1,
 pxr ; Gain Recall passe par un adaptateur côté hub). Ne rien y mettre de propre à une app.

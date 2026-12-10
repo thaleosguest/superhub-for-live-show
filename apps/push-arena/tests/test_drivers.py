@@ -2,10 +2,10 @@ import mido
 import numpy as np
 from PIL import Image
 
-from pxr.colors import push2_index, rgb_to_xtouch, XT
-from pxr.drivers.mcu import McuDriver
-from pxr.drivers.push2 import Push2Driver
-from pxr.drivers.push2_display import DisplayModel, Renderer, encode
+from push_arena.colors import push2_index, rgb_to_xtouch, XT
+from push_arena.drivers.mcu import McuDriver
+from push_arena.drivers.push2 import Push2Driver
+from push_arena.drivers.push2_display import DisplayModel, Renderer, encode
 
 from conftest import Wire
 
@@ -73,7 +73,7 @@ def test_restore_palette_writes_factory_values():
     i = d._sent_pads[(0, 0)][0]
     w.take()
     d.restore_palette()
-    from pxr.colors import push2_palette_entries
+    from push_arena.colors import push2_palette_entries
     assert entries(w.take()) == {i: push2_palette_entries()[i][:3]}
     assert d.palette.rgb_of == {}
 

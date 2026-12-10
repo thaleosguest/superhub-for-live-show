@@ -1,5 +1,5 @@
-from pxr.fake_arena import demo_composition
-from pxr.state import StateModel
+from push_arena.fake_arena import demo_composition
+from push_arena.state import StateModel
 
 
 def test_load_demo_composition():

@@ -3,7 +3,7 @@ modules\\push-arena ; l'installateur séparé a disparu à l'étape 5 du 2026-12
 
     .venv\\Scripts\\python.exe packaging\\build.py
 
-1. icône (dessinée par pxr.icon) ;
+1. icône (dessinée par push_arena.icon) ;
 2. PyInstaller compile l'application (icône près de l'horloge, sans console) en dossier ;
 3. build/stage/payload = ce dossier + defaults/config.yaml, defaults/mapping.yaml + README.
 Rien de personnel n'est embarqué : les réglages de l'utilisateur vivent dans %APPDATA%.
@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 
 def version() -> str:
-    from pxr import __version__
+    from push_arena import __version__
     return __version__
 
 
@@ -37,7 +37,7 @@ def main() -> int:
     ver = version()
     WORK.mkdir(exist_ok=True)
     icon = WORK / "app.ico"
-    from pxr.icon import save_ico
+    from push_arena.icon import save_ico
     save_ico(str(icon))
 
     print(f"== Application {APP} {ver}")
@@ -45,7 +45,7 @@ def main() -> int:
     pyinstaller(["--noconsole", "--name", APP, "--icon", str(icon), "--distpath", str(out),
                  "--paths", str(ROOT / "src"),
                  "--paths", str(ROOT.parent.parent / "commun"),     # code commun du dépôt SuperHub
-                 "--collect-data", "pxr",
+                 "--collect-data", "push_arena",
                  "--collect-all", "libusb_package",
                  "--hidden-import", "mido.backends.rtmidi",
                  "--hidden-import", "pystray._win32",

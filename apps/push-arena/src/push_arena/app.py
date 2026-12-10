@@ -1,5 +1,5 @@
-"""Point d'entrée console : python -m pxr [--config config.yaml] [--mapping mapping.yaml] [--dry-run].
-(L'application installée passe par pxr.tray : icône près de l'horloge.)"""
+"""Point d'entrée console : python -m push_arena [--config config.yaml] [--mapping mapping.yaml] [--dry-run].
+(L'application installée passe par push_arena.tray : icône près de l'horloge.)"""
 from __future__ import annotations
 
 import argparse
@@ -19,7 +19,7 @@ from .fake_arena import FakeArena
 from .midi import MidiPort
 from .state import StateModel
 
-log = logging.getLogger("pxr")
+log = logging.getLogger("push_arena")
 
 
 @dataclass
@@ -137,7 +137,7 @@ async def run(cfg: Config, mapping: Mapping, dry_run: bool = False,
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="pxr", description="Passerelle Resolume Arena <-> Push 2 / X-Touch")
+    ap = argparse.ArgumentParser(prog="push-arena", description="Passerelle Resolume Arena <-> Push 2 / X-Touch")
     ap.add_argument("--config", default="config.yaml")
     ap.add_argument("--mapping", default="mapping.yaml")
     ap.add_argument("--dry-run", action="store_true", help="sans Arena : composition de démo simulée")

@@ -2187,7 +2187,7 @@ def redirect_output_to_log(name):
 
 def start_tray():
     global TRAY
-    if os.environ.get("SUPERHUB_ETAT"):       # 3.2.1 : lancé par SuperHub for Live Show, une seule icône (la sienne) ;
+    if os.environ.get("SUPERHUB_ETAT"):       # 3.2.1 : lancé par SuperHub, une seule icône (la sienne) ;
         return                               # page, float et Quitter sont dans le hub
     try:
         import tray
