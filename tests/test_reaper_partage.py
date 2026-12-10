@@ -45,7 +45,7 @@ try:
 
     check("adresses : liste propre", RP.adresses("192.168.1.50, 100.64.0.10 192.168.1.50") ==
           ["192.168.1.50", "100.64.0.10"])
-    for faux_texte in ("pc-portable", "192.168.1.300", "0.0.0.0", "::1"):
+    for faux_texte in ("foh-pc-1", "192.168.1.300", "0.0.0.0", "::1"):
         try:
             RP.adresses(faux_texte)
             check("adresse refusée : %s" % faux_texte, False)

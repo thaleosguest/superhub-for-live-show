@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XTouch-LV1 Mode d'emploi</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIj48cmVjdCB4PSIwIiB5PSIwIiB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgcng9IjI2IiBmaWxsPSIjMkIyRTMzIi8+PHJlY3QgeD0iMTQiIHk9IjQwIiB3aWR0aD0iMzYiIGhlaWdodD0iNDAiIHJ4PSI4IiBmaWxsPSIjNDU0QTUyIi8+PHJlY3QgeD0iNzAiIHk9IjQwIiB3aWR0aD0iMzYiIGhlaWdodD0iNDAiIHJ4PSI4IiBmaWxsPSIjMzhDOUZGIi8+PHJlY3QgeD0iNTAiIHk9IjU3IiB3aWR0aD0iMjAiIGhlaWdodD0iNiIgZmlsbD0iI0U5RURGMCIvPjxjaXJjbGUgY3g9IjMyIiBjeT0iNjAiIHI9IjQuNSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRTlFREYwIiBzdHJva2Utd2lkdGg9IjkuMCIvPjxsaW5lIHgxPSIzMiIgeTE9IjYwIiB4Mj0iMzUuNSIgeTI9IjUzLjkiIHN0cm9rZT0iIzQ1NEE1MiIgc3Ryb2tlLXdpZHRoPSIzLjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxyZWN0IHg9IjgwIiB5PSI1MCIgd2lkdGg9IjUiIGhlaWdodD0iMjAiIHJ4PSIyIiBmaWxsPSIjMkIyRTMzIi8+PHJlY3QgeD0iODgiIHk9IjU2IiB3aWR0aD0iNSIgaGVpZ2h0PSIxNCIgcng9IjIiIGZpbGw9IiMyQjJFMzMiLz48cmVjdCB4PSI5NiIgeT0iNDYiIHdpZHRoPSI1IiBoZWlnaHQ9IjI0IiByeD0iMiIgZmlsbD0iIzJCMkUzMyIvPjwvc3ZnPg==">
+<style>
+:root {
+  --bg: #f4f5f7; --card: #ffffff; --text: #1b1d20; --dim: #5c636b; --line: #d9dde2;
+  --blue: #0f8fc4; --red: #d9362b; --green: #2f9e4f; --yellow: #b8860b; --key-bg: #2a2d31; --key-fg: #f2f4f6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111213; --card: #1b1d20; --text: #e9edf0; --dim: #9aa0a6; --line: #33373c;
+    --blue: #38c9ff; --red: #ff5a4a; --green: #8cff00; --yellow: #ffd23f; --key-bg: #3a3e43; --key-fg: #f2f4f6;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111213; --card: #1b1d20; --text: #e9edf0; --dim: #9aa0a6; --line: #33373c;
+  --blue: #38c9ff; --red: #ff5a4a; --green: #8cff00; --yellow: #ffd23f; --key-bg: #3a3e43; --key-fg: #f2f4f6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 28px; margin: 0 0 4px; display: flex; align-items: center; gap: 12px; }
+.logo svg { width: 48px; height: 48px; display: block; }
+h2 { font-size: 20px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 16px; margin: 20px 0 6px; }
+p.lead { color: var(--dim); margin: 0 0 16px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 8px; }
+nav a { color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px;
+        text-decoration: none; font-size: 13px; }
+nav a:hover { border-color: var(--blue); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 10px 0; }
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+        overflow: hidden; margin: 8px 0; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; width: 1%; }
+.k { display: inline-block; background: var(--key-bg); color: var(--key-fg); border-radius: 4px; padding: 1px 7px;
+     font: 600 12px/1.6 "Segoe UI", sans-serif; letter-spacing: .03em; margin: 1px 0; }
+.tag { display: inline-block; font-size: 11px; border: 1px solid var(--yellow); color: var(--yellow); border-radius: 10px;
+       padding: 0 7px; margin-left: 4px; white-space: nowrap; }
+.warn { border-left: 4px solid var(--red); }
+.tip { border-left: 4px solid var(--blue); }
+.surface { display: grid; grid-template-columns: 1fr 1fr 70px; gap: 8px; margin: 10px 0; }
+.unit { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+.unit b { display: block; }
+.unit small { color: var(--dim); }
+ol, ul { padding-left: 22px; }
+li { margin: 3px 0; }
+code { font-family: Consolas, monospace; font-size: 13px; background: var(--card); border: 1px solid var(--line);
+       border-radius: 4px; padding: 0 4px; }
+@media (max-width: 640px) {
+  td:first-child { white-space: normal; }
+  .surface { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+<h1><span class="logo"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect x="0" y="0" width="120" height="120" rx="26" fill="#2B2E33"/><rect x="14" y="40" width="36" height="40" rx="8" fill="#454A52"/><rect x="70" y="40" width="36" height="40" rx="8" fill="#38C9FF"/><rect x="50" y="57" width="20" height="6" fill="#E9EDF0"/><circle cx="32" cy="60" r="4.5" fill="none" stroke="#E9EDF0" stroke-width="9.0"/><line x1="32" y1="60" x2="35.5" y2="53.9" stroke="#454A52" stroke-width="3.2" stroke-linecap="round"/><rect x="80" y="50" width="5" height="20" rx="2" fill="#2B2E33"/><rect x="88" y="56" width="5" height="14" rx="2" fill="#2B2E33"/><rect x="96" y="46" width="5" height="24" rx="2" fill="#2B2E33"/></svg></span>XTouch-LV1 — mode d'emploi</h1>
+<p class="lead">Behringer X-Touch + X-Touch Extender pour Waves eMotion LV1, avec Reaper (enregistrement, virtual
+soundcheck). Version 0.1. Les fonctions marquées <span class="tag">à confirmer</span> sont programmées mais pas encore
+essayées sur la X-Touch.</p>
+
+<nav>
+  <a href="#demarrer">Démarrer</a><a href="#surface">La surface</a><a href="#tranche">Une tranche</a>
+  <a href="#master">Master</a><a href="#nav">Couches et sélection</a><a href="#encodeurs">Encodeurs</a>
+  <a href="#sends">Sends on fader</a><a href="#fkeys">F1–F8</a><a href="#flip">FLIP A/B</a>
+  <a href="#afficheur">Afficheur</a><a href="#transport">Transport Reaper</a><a href="#apps">DISPLAY / SAVE / ENTER</a>
+  <a href="#jog">Jog</a><a href="#ecran">À l'écran</a><a href="#reaper">Reaper</a><a href="#reseau">Réseau</a><a href="#depannage">Dépannage</a>
+</nav>
+
+<h2 id="demarrer">1. Démarrer</h2>
+<ol>
+  <li><b>Une seule fois</b> : installer avec <code>Total_Control_LV1_Install.exe</code> (REAPER fermé ; cocher XTouch-LV1, REAPER LV1 et, si besoin, X32 Gain Recall). Dans la LV1, retirer le
+      contrôleur <b>Mackie</b> de System Inventory (sinon la LV1 garde les ports MIDI des X-Touch).</li>
+  <li>Brancher la X-Touch et l'Extender en <b>USB</b>, en mode <b>Mackie Control</b>. L'Extender se pose <b>à gauche</b>
+      de la X-Touch.</li>
+  <li>Lancer le raccourci <b>XTouch-LV1</b> et accepter les droits administrateur. Pas de fenêtre : une icône apparaît près de
+      l'horloge (clic droit : mode d'emploi, dossier des journaux, <b>Quitter XTouch-LV1</b> ; quand une nouvelle version
+      est publiée, une bulle le signale et le menu propose <b>Mise à jour … disponible</b>, qui ouvre la page de téléchargement). Les X-Touch peuvent être branchées après : il les attend. La LV1 est trouvée toute seule
+      sur le réseau, et retrouvée si elle redémarre.</li>
+  <li>REAPER (facultatif) : l'ouvrir ; la barre de vumètres et le lien des scènes démarrent tout seuls.</li>
+</ol>
+<div class="card tip">Gain et 48 V des préamplis <b>X32</b> : il faut que <b>X/M32 Gain Recall</b> tourne sur le même PC.
+Sans lui, tout le reste marche.</div>
+
+<h2 id="surface">2. La surface</h2>
+<div class="surface">
+  <div class="unit"><b>Extender</b><small>tranches 1 à 8 de la couche</small></div>
+  <div class="unit"><b>X-Touch</b><small>tranches 9 à 16 + section de droite</small></div>
+  <div class="unit"><b>Master</b><small>LR</small></div>
+</div>
+<p>Les 16 tranches suivent la <b>couche affichée sur la LV1</b> (usine, Custom, Spill…, Mixer 1). Écrans : couleur du
+canal, nom en haut, valeur en bas. Vumètres = ceux de la LV1 (post-fader).</p>
+
+<h2 id="tranche">3. Une tranche</h2>
+<table>
+  <tr><th>Commande</th><th>Action</th></tr>
+  <tr><td>Fader</td><td>Niveau du canal (motorisé, suit la LV1). Toucher le fader affiche les tranches à l'écran du PC
+      (<a href="#ecran">rappel de pistes</a>). Marche aussi poussé à l'ongle.</td></tr>
+  <tr><td><span class="k">MUTE</span></td><td>Mute du canal, LED synchronisée avec la LV1.</td></tr>
+  <tr><td><span class="k">SOLO</span></td><td>Solo du canal.</td></tr>
+  <tr><td><span class="k">SELECT</span></td><td>Sélectionne le canal ; la LV1 le sélectionne aussi (clic simulé). Une
+      sélection faite sur l'écran de la LV1 allume aussi la LED.</td></tr>
+  <tr><td><span class="k">REC</span> tenu 1 s</td><td><b>48 V du préampli X32</b> on/off (un appui bref ne fait rien :
+      protection des micros à ruban). LED REC = 48 V réellement allumé. Canal stéréo : agit sur le côté choisi (L ou R).</td></tr>
+  <tr><td>Encodeur</td><td>Selon le mode : <a href="#encodeurs">gain X32, pan, ou pan d'envoi</a>.</td></tr>
+</table>
+
+<h2 id="master">4. Fader master</h2>
+<table>
+  <tr><td>Normal</td><td>Montre le <b>LR</b> en <b>lecture seule</b> (monitoring) : le bouger ne change rien sur la LV1,
+      il revient à sa place quand on le lâche.</td></tr>
+  <tr><td>Sends on fader</td><td>Devient le <b>master de l'aux</b> choisi, et là il <b>agit</b>.</td></tr>
+</table>
+
+<h2 id="nav">5. Couches et sélection</h2>
+<p><b>Mixer 1 ou Mixer 2</b> : la surface suit l'onglet affiché sur la LV1 (ou la fenêtre Mixer détachée au
+  premier plan). Tout ce qui suit marche pareil sur les deux ; sur un autre onglet (Channel, All…), le dernier Mixer reste
+  suivi.</p>
+<table>
+  <tr><td><span class="k">F1</span> … <span class="k">F8</span></td><td><b>Couches 1 à 8</b> en accès direct, comme les
+      touches de couche du contrôleur LV1 ; la LED de la couche affichée est allumée ; la LV1 suit. Une couche vide ne
+      fait rien. Bloqué pendant qu'un fader est touché.</td></tr>
+  <tr><td><span class="k">◄ BANK</span> <span class="k">BANK ►</span></td><td>Couche précédente / suivante (les couches
+      vides sont sautées) ; la LV1 suit. Bloqué pendant qu'un fader est touché.</td></tr>
+  <tr><td><span class="k">◄ CHANNEL</span> <span class="k">CHANNEL ►</span></td><td>Sélectionne le canal précédent /
+      suivant ; change de couche au bout.</td></tr>
+  <tr><td><span class="k">INPUTS</span></td><td>Bouton <b>Input</b> de la LV1 en 80 canaux, <b>Factory</b> en 16 / 32 / 64.
+      <span class="tag">à confirmer</span></td></tr>
+  <tr><td><span class="k">BUSES</span></td><td>Bouton <b>Mix</b> (80 canaux seulement).</td></tr>
+  <tr><td><span class="k">AUDIO TRACKS</span></td><td>Bouton <b>Custom</b> : appuyer encore revient au dernier Input / Mix.</td></tr>
+  <tr><td><span class="k">GROUP</span></td><td>Bouton <b>Spill</b> : appuyer encore revient au dernier Input / Mix.</td></tr>
+  <tr><td><span class="k">GLOBAL VIEW</span></td><td>Onglet <b>All</b> de la LV1 ; appuyer encore revient au Mixer.</td></tr>
+  <tr><td>Voyants</td><td>La touche du mode affiché par la LV1 est allumée (lu dans la LV1, même quand on change de
+      mode sur l'écran) ; GLOBAL VIEW allumé sur l'onglet All.</td></tr>
+  <tr><td><span class="k">SOLO</span> (section droite)</td><td>Allumé si un solo est actif ; appui = efface tous les solos
+      <span class="tag">à confirmer</span></td></tr>
+</table>
+
+<h2 id="encodeurs">6. Encodeurs : PAN, GAIN, TRIM (comme le contrôleur LV1)</h2>
+<table>
+  <tr><th>Mode</th><th>Encodeur tourné</th><th>Encodeur appuyé</th></tr>
+  <tr><td><span class="k">PAN</span><br>(au démarrage)</td><td><b>Pan</b> LV1 (L45 … C … R45), plus rapide si on tourne vite.
+      En sends on fader : pan de l'<b>envoi</b> (écran « M16 L12 »).</td><td>Pan au centre.</td></tr>
+  <tr><td><span class="k">TRACK</span></td><td><b>GAIN</b> automatique : le <b>préampli X32</b> si la tranche en a un
+      (« L+12.0 », pas de 0,5 dB), sinon le <b>trim</b> LV1 (« T+3.5 »).</td>
+      <td>Canal stéréo X32 : bascule <b>L ↔ R</b> (jamais les deux en même temps).</td></tr>
+  <tr><td><span class="k">TRACK</span> ×2<br>(LED clignote)</td><td><b>TRIM</b> de la LV1 sur toutes les tranches.</td>
+      <td><b>Phase</b> inversée / normale. LED Rec de la tranche = phase inversée.</td></tr>
+</table>
+<p>TRACK fait tourner : PAN → GAIN → TRIM → PAN (sans X/M32 Gain Recall : PAN → TRIM → PAN). PAN revient
+directement au pan.</p>
+
+<h3>Les écrans</h3>
+<ul>
+  <li>En haut : le nom du canal (raccourci s'il dépasse 7 lettres : « Lead Vocal » → « LeadVcl »), ou le nom de la
+      User Key en mode USER.</li>
+  <li>En bas : la <b>valeur de l'encodeur</b> (pan, gain ou trim). Quand tu <b>touches un fader</b>, son niveau en dB
+      (ou le niveau d'envoi) remplace la valeur, et reste 1 s après le relâchement.</li>
+  <li>Messages sur toute la largeur, 1,5 s : changement de couche (« LAYER 2 Ch17-32 »), de mode des encodeurs
+      (« ENCODER GAIN »), sends (« SELECT AN AUX », « SENDS TO Mon 16 », « SENDS OFF »), USER. Tant que
+      <span class="k">SHIFT</span> est tenu : « SHIFT + FLIP = FLIP A/B INPUTS ON A » (ou B).</li>
+  <li>Vumètres : la <b>LED rouge</b> clignote 1 s quand le canal sature, à l'entrée (préampli X32, lu dans X/M32
+      Gain Recall : XTouch-LV1 allume ses vumètres s'ils sont éteints) ou après le fader (0 dBFS sur la LV1).</li>
+</ul>
+
+<h2 id="sends">7. Sends on fader : FLIP (ou SEND)</h2>
+<ol>
+  <li><span class="k">FLIP</span> (comme le Flip du contrôleur LV1) ou <span class="k">SEND</span> : la LED clignote, les écrans montrent les aux (Fx 1-8 sur l'Extender, Mon 1-8 sur la X-Touch ;
+      <span class="k">BANK ►</span> = Mon 9-16). Les faders montrent les masters des aux. L'écran du PC montre la même liste.</li>
+  <li><span class="k">SELECT</span> sous l'aux voulu.</li>
+  <li>Les faders deviennent les <b>niveaux d'envoi</b> de chaque canal vers cet aux ; <span class="k">MUTE</span> = envoi
+      on/off (LED allumée = envoi coupé) ; encodeur = <b>pan de l'envoi</b> ; fader master = master de l'aux.
+      Un bandeau « SEND ON FADER » et un cadre rouge autour de la LV1 le rappellent.</li>
+  <li><span class="k">FLIP</span> ou <span class="k">SEND</span> à nouveau : retour aux canaux.</li>
+</ol>
+<p>Afficheur : « SE » + « SEL » pendant le choix, puis le nom de l'aux et son niveau. Monter un envoi coupé l'allume
+(comportement de la LV1).</p>
+
+<h2 id="fkeys">8. USER = User Keys 1 à 16 de la LV1 sur les SELECT</h2>
+<p>Comme le bouton User du contrôleur LV1 : <span class="k">USER</span> (LED allumée) transforme les 16
+<span class="k">SELECT</span> en <b>User Keys 1 à 16</b> de la LV1 (Extender = 1-8, X-Touch = 9-16) ; le nom de chaque
+User Key s'affiche en haut de l'écran de la tranche (« - » si elle n'est pas assignée). <span class="k">USER</span> à
+nouveau : les SELECT reviennent à la sélection. <span class="k">SEND</span> sort aussi du mode USER.</p>
+<p>Si une User Key est un <b>« Flip Sends »</b> vers un aux, la X-Touch passe <b>aussi</b> en sends on fader vers cet
+aux (LED du SELECT allumée) ; un 2e appui revient en arrière.</p>
+
+<h2 id="flip">9. SHIFT + FLIP = Flip A/B</h2>
+<p><span class="k">SHIFT</span> tenu + <span class="k">FLIP</span> appuie sur la User Key « Flip AB » de la LV1 (la LV1
+demande de confirmer à l'écran). Elle marche aussi par le SELECT de cette User Key en mode <span class="k">USER</span>.
+Pendant que <span class="k">SHIFT</span> est tenu, les écrans rappellent SHIFT + FLIP et disent si les entrées sont
+sur <b>A</b> ou sur <b>B</b> (lecture Reaper = virtual soundcheck). Sur l'écran de la LV1, une pastille
+recouvre la touche FlipAB : <b style="color:var(--blue)">A</b> bleu / <b style="color:var(--red)">B</b> rouge.</p>
+<div class="card warn"><b>« FLIP ! » encadré de rouge</b> = la diagonale du patch B n'est plus alignée (souvent après un
+passage mono ↔ stéréo d'un canal). Réparer : page <b>Patch &gt; Input B</b> de la LV1, clic maintenu sur la première case
+et glisser jusqu'en bas à droite. L'alerte disparaît dans les 5 s. Plus simple : page <b>Patch &gt; Input &gt; Input B</b>,
+une carte « INPUT B PATCH » apparaît à droite des vignettes d'appareils : bouton <b>REALIGN</b>, ou <span class="k">ENTER</span>
+de la X-Touch. Le pont sélectionne lui-même la vignette du pilote et refuse s'il ne reconnaît pas sa grille.</div>
+
+<h2 id="afficheur">10. Afficheur 7 segments <span class="tag">à confirmer</span></h2>
+<table>
+  <tr><td>REAPER LV1 ouvert</td><td>Position de lecture de REAPER : heures, minutes, secondes, millièmes.</td></tr>
+  <tr><td>Sans REAPER</td><td>L'heure (la même que l'horloge en haut à droite de la LV1).</td></tr>
+  <tr><td><span class="k">SMPTE/BEATS</span></td><td>Bascule entre le timecode de REAPER et l'heure (voyant SMPTE = timecode
+      affiché).</td></tr>
+  <tr><td>En sends</td><td>« SE » + aux et niveau du master de l'aux.</td></tr>
+</table>
+
+<h2 id="transport">11. Transport → Reaper <span class="tag">notes à confirmer</span></h2>
+<table>
+  <tr><td><span class="k">◄◄</span> <span class="k">►►</span></td><td>Retour / avance rapide tant qu'on appuie.</td></tr>
+  <tr><td><span class="k">■</span> <span class="k">►</span> <span class="k">●</span></td><td>Stop, Play, Record (LED = état de Reaper).</td></tr>
+  <tr><td><span class="k">CYCLE</span></td><td>Boucle on/off.</td></tr>
+  <tr><td><span class="k">DROP</span> / <span class="k">REPLACE</span></td><td><b>In</b> / <b>Out</b> de la boucle, à la
+      position de lecture.</td></tr>
+  <tr><td><span class="k">CLICK</span></td><td>Métronome on/off.</td></tr>
+  <tr><td><span class="k">MARKER</span> seul</td><td>Pose un marqueur.</td></tr>
+  <tr><td>Flèches ◄ ►</td><td>Marqueur précédent / suivant (<span class="k">ZOOM</span> allumé : zoom horizontal).</td></tr>
+  <tr><td>Flèches ▲ ▼</td><td>Piste précédente / suivante (<span class="k">ZOOM</span> allumé : zoom vertical).</td></tr>
+  <tr><td><span class="k">ZOOM</span></td><td>Les flèches zooment (LED allumée).</td></tr>
+  <tr><td><span class="k">SCRUB</span></td><td>La molette fait un scrub fin.</td></tr>
+</table>
+
+<h2 id="apps">12. DISPLAY, SAVE, ENTER</h2>
+<table>
+  <tr><td><span class="k">DISPLAY</span></td><td>Met au premier plan <b>LV1 ↔ Reaper</b>. LED allumée = Reaper devant.</td></tr>
+  <tr><td><span class="k">SAVE</span></td><td>Reaper devant : <b>Save as</b> du projet. LV1 devant : <b>Save</b> de la session
+      (Ctrl+S ; Gain Recall garde alors les gains X32 avec elle).</td></tr>
+  <tr><td><span class="k">WRITE</span></td><td><b>Arm all</b> dans REAPER : arme toutes les pistes LV1 ; encore = les désarme.
+      LED allumée = toutes armées. Refusé en B (virtual soundcheck).</td></tr>
+  <tr><td><span class="k">READ/OFF</span></td><td><b>Monitor</b> dans REAPER : monitoring d'entrée ON / OFF sur toutes les pistes
+      LV1. LED allumée = monitoring ON. Refusé en B.</td></tr>
+  <tr><td><span class="k">TRIM</span></td><td><b>Sync</b> des pistes REAPER avec la LV1, sans question (choix de synchro du
+      projet ; jamais fait : les canaux enregistrés sur le pilote). Refusé pendant un enregistrement.</td></tr>
+  <tr><td><span class="k">ENTER</span></td><td>Refait la diagonale du patch B (page Patch &gt; Input B ouverte), comme le
+      bouton REALIGN de l'écran.</td></tr>
+</table>
+
+<h2 id="jog">13. Molette (jog)</h2>
+<p>Page <b>Channel</b> de la LV1 avec un potard de plugin touché (réglage affiché en bas de l'écran) : la molette règle ce
+potard. Sinon : la molette déplace la lecture de Reaper (<span class="k">SCRUB</span> allumé = pas fin).</p>
+
+<h2 id="ecran">14. À l'écran du PC</h2>
+<table>
+  <tr><td>Couche</td><td>À chaque changement de couche (LV1 ou ◄ BANK ►), une petite notification avec le nom de la
+      couche (Ch 17-32, Grp/Fx, Page-1…) apparaît 2,5 s en bas à droite de la LV1.</td></tr>
+  <tr><td>Rappel de pistes</td><td>Toucher un fader affiche, sur le bas de l'écran LV1, les 17 tranches alignées sur la
+      surface (style LV1 : pan, MUTE, valeur, vumètre, fader). Point bleu + contour blanc = fader sous le doigt ;
+      bouton vert SELECT = canal sélectionné. Disparaît 0,5 s après avoir lâché.</td></tr>
+  <tr><td><span class="k">▲ LARGE</span> / <span class="k">▼ SMALL</span></td><td>En bas à gauche, pendant le rappel
+      (tenir un fader et toucher l'écran) : grande ou petite hauteur.</td></tr>
+  <tr><td><span class="k">⚙ ADJUST</span></td><td>Régler la place des blocs et les options d'affichage (bouton SELECT ou cadre
+      jaune, fader transparent, point bleu, contour).</td></tr>
+  <tr><td>Pastille FLIP</td><td>A bleu / B rouge, seulement quand la LV1 est au premier plan.</td></tr>
+  <tr><td>Sends on fader</td><td>Bandeau « SEND ON FADER » puis cadre rouge autour de la LV1.</td></tr>
+</table>
+
+<h2 id="reaper">15. Reaper</h2>
+<p><b>REAPER LV1</b> (installé par Total Control for LV1, icône rouge) : REAPER à part, réglé façon Tracks Live, lancé tout seul avec XTouch-LV1.</p>
+<p><b>X/M32 Gain Recall</b> : lancé aussi tout seul par XTouch-LV1 s'il n'est pas déjà ouvert (sans ouvrir le
+  navigateur) ; nécessaire pour le gain et le 48V X32 sur la surface.</p>
+<h3>Barre de vumètres (comme Tracks Live 2)</h3>
+<ul>
+  <li>Une colonne par piste : n° du canal LV1, couleur, nom, vumètre (2 barres si stéréo), crête, voyant d'écrêtage
+      (toucher le haut de la colonne pour l'effacer). Case <b>R</b> en bas = armer la piste.</li>
+  <li><b>ARM ALL</b> : arme / désarme toutes les pistes. <b>MON</b> : monitoring de toutes les pistes OFF → ON → AUTO.</li>
+  <li><b>SYNC TRACKS</b> : crée / met à jour les pistes à partir des canaux de la LV1 (au début d'un projet).</li>
+  <li><b>WAVE − / WAVE +</b> : hauteur des formes d'onde (affichage seulement). <b>FIT</b> : toutes les colonnes visibles.</li>
+  <li><b>MENU</b> : afficher / cacher la table de mixage et la piste master (vue « pistes seulement »), hauteur des pistes,
+      pistes LV1 seulement, ancrer la fenêtre. Pour la mettre en haut : clic droit sur l'onglet du docker &gt;
+      Attach docker to: Top.</li>
+  <li>Tout se fait au doigt (écran tactile) ; glisser sur les vumètres pour défiler.</li>
+</ul>
+<h3>Scènes LV1 ↔ marqueurs</h3>
+<ul>
+  <li><b>En enregistrement</b> : rappeler une scène sur la LV1 pose un marqueur <b style="color:var(--green)">vert</b> à son nom.</li>
+  <li><b>En lecture</b> : passer un marqueur vert rappelle la scène sur la LV1 (virtual soundcheck).</li>
+  <li><b>À l'arrêt</b> : rappeler une scène place le curseur sur son marqueur.</li>
+</ul>
+<h3>Pistes = canaux LV1</h3>
+<p>Action <b>lv1_sync_tracks</b> : crée les pistes avec les noms, couleurs et le routage de la LV1 (OUI = seulement les
+canaux enregistrés, NON = tous). Ensuite noms et couleurs suivent en direct ; les nouvelles pistes arrivent à l'arrêt.
+Nouvelles pistes : désarmées, monitoring OFF.</p>
+
+<h2 id="reseau">16. Réseau : choix de la LV1, relais, X-Touch en Ethernet</h2>
+<ul>
+  <li><b>Plusieurs LV1 sur le réseau</b> : la LV1 de <b>ce PC</b> d'abord. Menu de l'icône près de l'horloge : liste des
+      LV1 vues, choix gardé ; « automatique » = ce PC d'abord.</li>
+  <li><b>LV1 sur un autre PC</b> (ex. VM sans écran) et X-Touch en USB ici : choisir cette LV1 dans le menu. Si XTouch-LV1
+      tourne aussi là-bas, il passe ici en <b>relais</b> (le MIDI suit par le réseau local, TCP 9310).</li>
+  <li><b>X-Touch par sa prise Ethernet</b> (sans USB) : X-Touch et Extender en mode <b>MC</b>, réseau en <b>esclave</b>.
+      <b>Trouvées toutes seules</b> sur le réseau local (au démarrage, puis toutes les 30 s en attendant) ; menu de l'icône
+      &gt; <b>Chercher les X-Touch sur le réseau</b> après un changement d'adresse. Le résultat va dans
+      <code>xtouch_rtpmidi.json</code> à côté de l'exe (gardé à la mise à jour), que l'on peut aussi écrire à la main :<br>
+      <code>{"devices": [{"name": "X-TOUCH", "ip": "192.168.1.101", "port": 5008}, {"name": "X-TOUCH-EXT", "ip":
+      "192.168.1.102", "port": 5006}]}</code><br>
+      (adresse et port de contrôle de chaque appareil, dans son menu réseau). Pas de retard ressenti par rapport à l'USB.</li>
+</ul>
+
+<h2 id="depannage">17. Dépannage</h2>
+<table>
+  <tr><td>La X-Touch ne répond plus (écrans à jour, mais boutons et faders sans effet)</td><td>Éteindre et rallumer la X-Touch
+      et l'Extender (ou débrancher / rebrancher l'USB) : XTouch-LV1 se reconnecte tout seul, inutile de le relancer. Si ça
+      revient souvent : dans le Gestionnaire de périphériques, onglet Gestion de l'alimentation des concentrateurs USB,
+      décocher « Autoriser l'ordinateur à éteindre ce périphérique ».</td></tr>
+  <tr><td>XTouch-LV1 ne s'arrête pas avec le Gestionnaire des tâches</td><td>Il tourne en administrateur : clic droit sur son
+      icône près de l'horloge &gt; Quitter XTouch-LV1, ou Gestionnaire des tâches lancé en administrateur.</td></tr>
+  <tr><td>« not enough memory » au lancement</td><td>Un autre programme (ou une 2e copie de XTouch-LV1) tient les ports :
+      le fermer.</td></tr>
+  <tr><td>Plus de couleurs ni de couches après un redémarrage de la LV1</td><td>Attendre 10 s : reconnexion automatique.</td></tr>
+  <tr><td>BANK / sélection ne suivent pas sur la LV1</td><td>XTouch-LV1 doit être lancé en administrateur (raccourci).</td></tr>
+  <tr><td>Rien ne bouge dans Reaper</td><td>REAPER : Preferences &gt; Control/OSC/web, surface OSC 8000 / 9000 présente.</td></tr>
+  <tr><td>Signaler un problème</td><td>Envoyer le dernier <code>xtouch_journal_*.txt</code> du dossier du programme.</td></tr>
+</table>
+</main>
+</body>
+</html>

@@ -1,0 +1,8 @@
+# Réglages propres à chaque PC (IP, carte réseau) et journaux
+superbridge.json
+superbridge.json.tmp
+journaux/
+__pycache__/
+
+# Sauvegardes automatiques de QLC+
+*.autosave.qxw

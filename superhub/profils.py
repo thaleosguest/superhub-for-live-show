@@ -24,7 +24,8 @@ def _sb(gestionnaire):
     m = gestionnaire.par_id.get("superbridge")
     if not m:
         return None, None
-    dossier = m.d.get("cwd") or r"C:\superbridge"
+    from . import modules as M
+    dossier = m.d.get("cwd") or M.SB_SOURCES
     cmd = m.d.get("cmd") or []
     chemin = cmd[cmd.index("--config") + 1] if "--config" in cmd and cmd.index("--config") + 1 < len(cmd) \
         else os.path.join(dossier, "superbridge.json")

@@ -1,0 +1,18 @@
+# Donnees utilisateur (scenes de gains, profils de routing, jeton d'acces --lan) : ne pas publier
+x32_presets.json
+x32_presets.json.tmp
+x32_routings.json
+x32_routings.json.tmp
+x32_lan_config.json
+x32_float_config.json
+lv1_patch_map.json
+lv1_sessions.json
+lv1_sessions.json.tmp
+*.corrompu-*
+
+# Build
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc

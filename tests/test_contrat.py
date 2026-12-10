@@ -2,7 +2,7 @@
 
 1. superhub_client -> Recepteur (UDP local), fraîcheur, aucun envoi sans hub ;
 2. faux module lancé par le hub : son état arrive (variables SUPERHUB_ETAT / SUPERHUB_ID transmises) ;
-3. [si C:\\superbridge existe] le VRAI super bridge, avec des réglages de test qui ne visent aucun appareil
+3. [si apps\\superbridge existe] le VRAI super bridge, avec des réglages de test qui ne visent aucun appareil
    (127.0.0.1, ports fermés, annonces sur un autre port) : état « orange, 0/2 surfaces », puis arrêt propre (code 0).
    Sauté si un super bridge tourne déjà sur ce PC (on ne touche jamais au vrai).
 
@@ -69,7 +69,7 @@ mod.arreter()
 check("faux : arrêté, état oublié", mod.etat == M.ARRETE and rec.dernier("faux") is None)
 
 # 3. le vrai super bridge, réglages de test
-SB = r"C:\superbridge\superbridge.py"
+SB = os.path.join(M.SB_SOURCES, "superbridge.py")
 if not os.path.exists(SB):
     print("(super bridge absent : partie 3 sautée)")
 elif M.detecte({"detect": {"mutex": "Local\\pavjs_superbridge_coeur"}}):

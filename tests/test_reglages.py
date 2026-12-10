@@ -52,7 +52,7 @@ p.appliquer(reg)
 check("retour au défaut", reg["modules"]["xtouch"] == {} and mod.d["cmd"] == M.definitions()[2]["cmd"])
 
 # 3. page du super bridge : code du super bridge, superbridge.json dans un dossier temporaire
-SB = r"C:\superbridge"
+SB = M.SB_SOURCES
 if os.path.isdir(os.path.join(SB, "sb")):
     dossier = os.path.join(tmp, "sb_copie")
     shutil.copytree(os.path.join(SB, "sb"), os.path.join(dossier, "sb"),
@@ -109,7 +109,7 @@ else:
 # 4. page pxr : config.yaml dans un faux %APPDATA%, commentaires gardés, adresses récentes
 from superhub import profils, yamlligne as Y  # noqa: E402
 from superhub.reglages import PagePxr, PageXTouch  # noqa: E402
-YAML = ("arena:\n  host: 100.64.0.10          # pc-pavjs par Tailscale\n  port: 8080\n"
+YAML = ("arena:\n  host: 100.64.0.10          # arena-pc par Tailscale\n  port: 8080\n"
         "push2:\n  enabled: true\n  display: true\n"
         "mcu:\n  - name: xtouch\n    enabled: false            # super bridge\n    transport: usb\n"
         "log_level: INFO\n")
@@ -126,7 +126,7 @@ pp.appliquer(reg)
 t = open(cy, encoding="utf-8", newline="").read()
 check("pxr : écrit", Y.lire(t, ("arena", "host")) == "127.0.0.1" and Y.lire(t, ("arena", "port")) == 8081
       and Y.lire(t, ("push2", "display")) is False)
-check("pxr : commentaires gardés", "# pc-pavjs par Tailscale" in t and "# super bridge" in t)
+check("pxr : commentaires gardés", "# arena-pc par Tailscale" in t and "# super bridge" in t)
 check("pxr : récentes", json.load(open(os.path.join(appdata, "push-xtouch-resolume", "recent_hosts.json")))[0]
       == "127.0.0.1:8081")
 

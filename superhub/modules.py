@@ -23,6 +23,9 @@ import urllib.request
 from . import winproc
 
 PROGRAMS = r"%LOCALAPPDATA%\Programs"
+# Hub lancé depuis les sources : le code des apps est dans le même dépôt (apps\<app>)
+APPS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apps")
+SB_SOURCES = os.path.join(APPS, "superbridge")
 
 # Ordre = ordre de démarrage (Gain Recall avant XTouch-LV1 qui le lit, XTouch-LV1 avant le relais du super bridge).
 DEFAUTS = [
@@ -72,13 +75,13 @@ DEFAUTS = [
         "id": "superbridge",
         "nom": "Super Bridge",
         "role": "X-Touch switches LV1 / QLC+ lights (SHIFT + DISPLAY)",
-        "cmd": ["py", "-I", r"C:\superbridge\superbridge.py"],
-        "cwd": r"C:\superbridge",
+        "cmd": ["py", "-I", os.path.join(SB_SOURCES, "superbridge.py")],
+        "cwd": SB_SOURCES,
         "exe": "",
         "ligne": "superbridge.py",
         "detect": {"mutex": "Local\\pavjs_superbridge_coeur"},
         "arret": {"evenement": "Local\\superhub-superbridge-quit"},      # contrat « mode hub » (H2)
-        "journal": [r"C:\superbridge\journaux\*.txt"],
+        "journal": [os.path.join(SB_SOURCES, "journaux", "*.txt")],
         # Application ouverte au Start si elle ne tourne pas (jamais fermée par le hub) : QLC+ avec l'accès web (-w)
         "compagnon": {"nom": "QLC+", "actif": True, "exe": r"C:\QLC+5\qlcplus5.exe",
                       "args": ["-w", "-o", r"C:\superbridge\qlcplus\pavjs_SyncTest_portable.qxw"]},
@@ -94,7 +97,7 @@ DEFAUTS = [
         "detect": {"mutex": "Local\\push-xtouch-resolume"},
         "arret": {"evenement": "Local\\push-xtouch-resolume-quit"},
         "journal": [r"%APPDATA%\push-xtouch-resolume\logs\pxr.log"],
-        # Arena sur CE PC seulement (aujourd'hui il tourne sur pc-pavjs) : désactivé par défaut
+        # Arena sur CE PC seulement (aujourd'hui il tourne sur arena-pc) : désactivé par défaut
         "compagnon": {"nom": "Resolume Arena", "actif": False, "exe": r"C:\Program Files\Resolume Arena\Arena.exe",
                       "args": []},
         "admin": False,

@@ -1,0 +1,33 @@
+{
+ "ext": [
+  0.0,
+  911.0
+ ],
+ "xt": [
+  953.0,
+  1867.0
+ ],
+ "master": [
+  1884.0,
+  1920.0
+ ],
+ "y0": 745.0,
+ "y1": 1076.0,
+ "taille": "grand",
+ "petit": [
+  1017.0,
+  1076.0
+ ],
+ "grand": [
+  745.0,
+  1076.0
+ ],
+ "options": {
+  "sel_button": true,
+  "sel_frame": false,
+  "cap_alpha": false,
+  "touch_dot": true,
+  "touch_outline": true
+ },
+ "_aide": "Rappel de pistes : blocs [x début, x fin] sur 1920 (Extender 8 cases, X-Touch 8, master 1), y0 / y1 = haut / bas du bandeau sur 1080 (profil en cours). Deux hauteurs mémorisées : petit / grand ; bascule : py xtouch_overlay_qt.py --taille petit|grand ; réglage : py xtouch_overlay_qt.py --reglage"
+}

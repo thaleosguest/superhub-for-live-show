@@ -115,7 +115,7 @@ class PageSuperBridge(QWidget):
     def __init__(self, mod):
         super().__init__()
         self.mod = mod
-        dossier = mod.d.get("cwd") or r"C:\superbridge"
+        dossier = mod.d.get("cwd") or M.SB_SOURCES
         self.chemin = self._fichier(mod.d.get("cmd") or [], dossier)
         v = QVBoxLayout(self)
         try:

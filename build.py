@@ -4,11 +4,11 @@
     py build.py                      # tout
     py build.py --sans-pxr           # garder le pxr déjà compilé (build\\out\\pxr)…  (idem --sans-<module>)
 
-Sources des modules (versions figées par leur branche / tag, voir PLAN.md) — chemins modifiables :
-  --superbridge C:\\superbridge                                   (0.4.0, dépôt commun superbridge.git)
-  --xtouch      C:\\superhub-sources\\xtouch-lv1                   (0.9.4, branche dev-0.9.4)
-  --gainrecall  C:\\superhub-sources\\x32-gain-recall              (3.3.0-a6, branche dev-3.3)
-  --pxr         Documents\\Claude\\.claudecode\\push et xtouch for resolume  (0.2.3, venv Python 3.12 à lui)
+Sources des modules : dans ce dépôt, apps\\<app> (chemins modifiables) :
+  --superbridge apps\\superbridge       (0.4.0)
+  --xtouch      apps\\xtouch-lv1        (0.9.4)
+  --gainrecall  apps\\x32-gain-recall   (3.3.0-a6)
+  --pxr         apps\\pxr               (0.2.3, venv Python 3.12 à lui : apps\\pxr\\.venv, voir apps\\pxr\\requirements-lock.txt)
 
 Pourquoi plusieurs exes et pas un seul : XTouch-LV1 et Gain Recall ont chacun un paquet « lv1 » différent, et pxr
 exige son Python 3.12 (python-rtmidi). Chaque module est donc compilé comme il l'est seul ; l'installeur les pose tous
@@ -152,12 +152,12 @@ def installeur(ver, ico, stage):
 
 
 def main():
-    doc = os.path.join(os.path.expanduser("~"), "Documents", "Claude", ".claudecode", "push et xtouch for resolume")
+    apps = os.path.join(ICI, "apps")
     ap = argparse.ArgumentParser(description="Compilation de SuperHub for Live Show")
-    ap.add_argument("--superbridge", default=r"C:\superbridge")
-    ap.add_argument("--xtouch", default=r"C:\superhub-sources\xtouch-lv1")
-    ap.add_argument("--gainrecall", default=r"C:\superhub-sources\x32-gain-recall")
-    ap.add_argument("--pxr", default=doc)
+    ap.add_argument("--superbridge", default=os.path.join(apps, "superbridge"))
+    ap.add_argument("--xtouch", default=os.path.join(apps, "xtouch-lv1"))
+    ap.add_argument("--gainrecall", default=os.path.join(apps, "x32-gain-recall"))
+    ap.add_argument("--pxr", default=os.path.join(apps, "pxr"))
     for m in ("hub", "superbridge", "xtouch", "gainrecall", "pxr"):
         ap.add_argument("--sans-" + m, action="store_true", help="garder la compilation précédente de " + m)
     a = ap.parse_args()
