@@ -15,6 +15,8 @@ DEFAUT = {
     # bandeau « LIGHTS - DON'T TOUCH - 3… READY » en haut de la fenêtre de QLC+ pendant la bascule (xq/bandeau.py)
     "bandeau_ecran": True,
     "fenetre_qlc": "qlcplus5.exe",                  # exe de QLC+ : sa fenêtre porte le bandeau
+    # mémoires motorisées de la X-Touch (xq/memoires.py) : fondu du rappel (s), fichier ("" = %APPDATA%\SuperHub)
+    "memoires": {"fondu": 0.0, "fichier": ""},       # 0 s = net, comme une cue neuve sur grandMA
 }
 
 
@@ -74,4 +76,7 @@ def verifier(cfg):
     for where, p in (("QLC+", cfg["qlc"]["port"]), ("Relay", cfg["relais"]["port"])):
         if not isinstance(p, int) or not 0 < p < 65536:
             err.append("%s: invalid port « %s »" % (where, p))
+    m = cfg["memoires"]
+    if not isinstance(m["fondu"], (int, float)) or not 0 <= m["fondu"] <= 60:
+        err.append("Memories: invalid fade « %s » (0-60 s)" % m["fondu"])
     return err

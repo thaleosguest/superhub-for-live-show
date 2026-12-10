@@ -22,12 +22,13 @@ if getattr(sys, "frozen", False):                  # exe compilé (SuperHub) : r
 
 import xq  # noqa: E402,F401  (rend visible le code commun)
 import superhub_client  # noqa: E402
-from xq import config, hote  # noqa: E402
+from xq import config, hote, memoires  # noqa: E402
 from xq.journal import log, ouvrir  # noqa: E402
 from xq.mode_lumiere import ModeLumiere  # noqa: E402
 from xq.qlc import LienQlc  # noqa: E402
 
-VERSION = "0.1.0"                                  # 0.1.0 : sortie du super bridge 0.4.0 (mode Lumière, bandeau)
+VERSION = "0.2.0"                                  # 0.2.0 : mémoires et banks (F1-F8, SAVE, CANCEL, ◄ CHANNEL ►)
+#                                                    0.1.0 : sortie du super bridge 0.4.0 (mode Lumière, bandeau)
 ID_HUB = "xtouch-qlcplus"
 MUTEX = "Local\\pavjs_xtouch_qlcplus"
 
@@ -63,7 +64,10 @@ class App:
     def demarrer(self):
         cfg = self.cfg
         self.hub = hote.hub(cfg["relais"]["port"], log=log)
-        self.mode = ModeLumiere(lien=LienQlc(cfg["qlc"]["ip"], cfg["qlc"]["port"], log=log), log=log)
+        m = cfg["memoires"]
+        banque = memoires.Banque(m["fichier"] or memoires.fichier_defaut(), log=log)
+        self.mode = ModeLumiere(lien=LienQlc(cfg["qlc"]["ip"], cfg["qlc"]["port"], log=log), log=log, banque=banque,
+                                fondu=m["fondu"])
         self.hote = hote.Hote(self.hub, log=log)
         self.hote.ajouter(self.mode)
         self.thread = threading.Thread(target=self._run, daemon=True, name="hote")

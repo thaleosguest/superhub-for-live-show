@@ -25,7 +25,17 @@ Executors = faders de la console virtuelle de QLC+ :
 | vumètres | niveau réel de l'executor : fader x Grand Master |
 | couronnes | niveau de l'executor (remplissage depuis la gauche) — en attendant le programmeur (phase 5) |
 | écrans | nom (7 car.) + niveau en % ; couleur = couleur de fond du fader dans QLC+ |
-| 7 segments | page (assignment) + n° de cue |
+| 7 segments | page (assignment) + bank de mémoires (3 chiffres de gauche) + n° de cue |
+
+Mémoires motorisées (``memoires.py``, 2026-12-10) : la position de tous les faders d'executors (toutes pages).
+
+| X-Touch | Action |
+|---|---|
+| F1 à F8 | rappeler la mémoire 1 à 8 de la bank : les faders y vont en fondu (moteurs et QLC+) |
+| F tenu + molette | temps de fondu de cette mémoire (0,1 s par cran jusqu'à 3 s, puis 0,5 s, puis 1 s) |
+| SAVE tenu + F1 à F8 | enregistrer la position actuelle des faders d'executors dans cette mémoire |
+| ◄ CHANNEL ► | bank de mémoires précédente / suivante |
+| LED | F = dernière mémoire rappelée ou enregistrée ; ◄ CHANNEL ► = bank possible de ce côté |
 """
 import time
 import unicodedata
@@ -33,11 +43,18 @@ import unicodedata
 from xtouch_image import sysex                    # code commun (dossier commun du dépôt)
 from xtouch_mode import Mode
 
+from xq.memoires import Banque, Memoires, PAR_BANK
+
 NOTE_REC, NOTE_SOLO, NOTE_MUTE, NOTE_SELECT = 0x00, 0x08, 0x10, 0x18
 NOTE_TOUCH = 0x68                                       # 0x68-0x6F tranches, 0x70 master
 NOTE_BANK_L, NOTE_BANK_R = 0x2E, 0x2F
 NOTE_REW, NOTE_FF, NOTE_STOP, NOTE_PLAY = 0x5B, 0x5C, 0x5D, 0x5E
 CC_TIMECODE, CC_ASSIGN_L, CC_ASSIGN_R = 0x40, 0x4B, 0x4A
+NOTE_F1, NOTE_SAVE = 0x36, 0x50                         # F1-F8 = 0x36-0x3D (vérifié, XTouch-LV1) ; SAVE : norme
+#                                                         Mackie, pas encore vu sur la X-Touch de Joseph
+NOTE_CH_L, NOTE_CH_R = 0x30, 0x31                       # ◄ CHANNEL ► (vérifié, XTouch-LV1)
+NOTES_MEMOIRES = tuple(range(NOTE_F1, NOTE_F1 + PAR_BANK)) + (NOTE_SAVE, NOTE_CH_L, NOTE_CH_R)
+ANNONCE = 2.5                                           # s d'affichage d'un message (STORED, RECALL, BANK…)
 CC_JOG = 0x3C                                           # molette : 0x01-0x3F horaire, 0x41-0x7F anti-horaire
 CC_RING = 0x30                                          # couronne de l'encodeur n : 0x30 + n ; 0x20 | 1-11 = remplissage
 VU_MAX, VU_RENVOI = 12, 0.08                            # vumètre 0-12 (0xD0) ; renvoyé sinon il retombe : à 0,25 s
@@ -129,7 +146,7 @@ def _faders_visibles(frame):
 class ModeLumiere(Mode):
     nom, titre = "lumiere", "LIGHTS"
 
-    def __init__(self, ext_a_gauche=True, lien=None, log=None):
+    def __init__(self, ext_a_gauche=True, lien=None, log=None, banque=None, fondu=0.0):
         super().__init__()
         self.ext_a_gauche, self.lien = ext_a_gauche, lien
         self.log = log or (lambda *a: None)
@@ -154,6 +171,9 @@ class ModeLumiere(Mode):
         self.libre = {}                                   # fader local (sans QLC+) : n° -> 0-255
         self.dirty, self.t_render = True, 0.0
         self.relu = True                                  # bascule : relecture de QLC+ demandée et reçue
+        self.annonce, self.t_annonce = "", 0.0            # message sur l'écran de la X-Touch (mémoires)
+        self.mem = Memoires(banque or Banque(), self._faders_exec, self._regler_id, self._touche_id, fondu,
+                            annoncer=self._annoncer, log=self.log)
 
     # -- cycle de vie --------------------------------------------------------------------------------------
     def attacher(self, core):
@@ -190,6 +210,33 @@ class ModeLumiere(Mode):
     def pret(self, now):
         return self.relu
 
+    def _faders_exec(self):
+        """Mémoires : {id: (niveau, nom)} de tous les faders d'executors (toutes les pages du frame EXEC ; sans
+        frame EXEC, ceux de la 1re page de la console)."""
+        out, racine = {}, self.frame
+        if racine is None:
+            pages = (self.vc or {}).get("pages", ())
+            racine = pages[0] if pages else None
+        if racine is None or not self.en_ligne:
+            return out
+
+        def cb(w):
+            if _est(w, "slider") and w is not racine:
+                out[w["id"]] = (self.val.get(w["id"], 0), w.get("caption", ""))
+        _parcourir(racine, cb)
+        return out
+
+    def _regler_id(self, wid, v):
+        """Mémoires : un fader (même hors de la page affichée) -> QLC+, débit limité ; le moteur suit."""
+        if self.val.get(wid) != v:
+            self.val[wid] = v
+            self.a_envoyer[wid] = v
+            self.dirty = True
+
+    def _annoncer(self, texte):
+        self.annonce, self.t_annonce, self.dirty = texte, time.monotonic(), True
+        self.log("Lumière : %s" % texte)
+
     def etat(self):
         if not self.lien:
             return "no QLC+ configured"
@@ -198,7 +245,9 @@ class ModeLumiere(Mode):
         page = ""
         if self.frame:
             page = ", page %d/%d" % (self.frame.get("currentPage", 0) + 1, self.frame.get("totalPages", 1))
-        return "QLC+ %s, %d executors%s" % (self.lien.host, sum(1 for e in self.execs if e), page)
+        mem = ", last memory %d.%d" % self.mem.dernier if self.mem.dernier else ""
+        return "QLC+ %s, %d executors%s, bank %d%s" % (self.lien.host, sum(1 for e in self.execs if e), page,
+                                                       self.mem.bank, mem)
 
     # -- QLC+ -> surface -----------------------------------------------------------------------------------
     def tick(self, now):
@@ -222,6 +271,11 @@ class ModeLumiere(Mode):
             self.phase, self.dirty = phase, True
         if self.sens_saut and not self.file_cue and self.attente is None:
             self.sens_saut, self.dirty = None, True       # saut fini : FF / REW s'éteignent
+        self.mem.tick(now)
+        if self.mem.change:
+            self.mem.change, self.dirty = False, True
+        if self.t_annonce and now - self.t_annonce >= ANNONCE:
+            self.t_annonce, self.dirty = 0.0, True
         if self.t_curseur and now - self.t_curseur >= AFFICHE_CURSEUR:
             self.t_curseur = 0.0                          # fin de l'affichage de la cue visée
             self.dirty = True
@@ -243,6 +297,7 @@ class ModeLumiere(Mode):
             self.relu = True                              # plus rien à attendre
             self.flash.clear()
             self.file_cue, self.attente = [], None
+            self.mem.arreter()
         elif kind == "msg":
             self._message(ev[1])
         self.dirty = True
@@ -332,7 +387,7 @@ class ModeLumiere(Mode):
             n = self._n(unit, note & 0x07)
             return n is not None and n < len(self.execs) and self.execs[n] is not None
         main = self.core.units[unit].kind == "main"
-        return main and note in (NOTE_REW, NOTE_FF, NOTE_STOP, NOTE_PLAY, NOTE_BANK_L, NOTE_BANK_R)
+        return main and note in (NOTE_REW, NOTE_FF, NOTE_STOP, NOTE_PLAY, NOTE_BANK_L, NOTE_BANK_R) + NOTES_MEMOIRES
 
     # -- surface -> QLC+ -----------------------------------------------------------------------------------
     def _n(self, unit, ch):
@@ -384,7 +439,12 @@ class ModeLumiere(Mode):
         if kind == 0xB0:
             self.log("Lumière : CC %02X = %02X (%s)" % (d1, d2, self.core.units[unit].name))
             if d1 == CC_JOG and main:
-                self._molette(-(d2 & 0x3F or 1) if d2 & 0x40 else (d2 & 0x3F or 1), now)
+                pas = -(d2 & 0x3F or 1) if d2 & 0x40 else (d2 & 0x3F or 1)
+                f = [n for n in range(NOTE_F1, NOTE_F1 + PAR_BANK) if n in self.tenus]
+                if f:                                     # F tenu + molette : fondu de cette mémoire
+                    self.mem.regler_fondu(f[0] - NOTE_F1 + 1, pas)
+                else:
+                    self._molette(pas, now)
             return
         if kind != 0x90:
             return
@@ -423,6 +483,13 @@ class ModeLumiere(Mode):
                 self.rec_tenus.discard(n)
             self.dirty = True
             return
+        if main and d1 in NOTES_MEMOIRES:
+            (self.tenus.add if appui else self.tenus.discard)(d1)
+            self.dirty = True
+            if appui:
+                self.log("Lumière : touche %02X (mémoires)" % d1)
+                self._touche_memoire(d1, now)
+            return
         if main and d1 in (NOTE_REW, NOTE_FF, NOTE_STOP, NOTE_PLAY, NOTE_BANK_L, NOTE_BANK_R):
             (self.tenus.add if appui else self.tenus.discard)(d1)
             self.dirty = True
@@ -438,6 +505,17 @@ class ModeLumiere(Mode):
             cmd = {NOTE_REW: "PREV", NOTE_FF: "NEXT", NOTE_STOP: "STOP"}[d1]
             self.curseur, self.file_cue, self.attente = None, [], None
             self.lien.envoyer("%d|%s" % (self.cuelist["id"], cmd))
+
+    def _touche_memoire(self, d1, now):
+        if NOTE_F1 <= d1 < NOTE_F1 + PAR_BANK:
+            if not self.en_ligne:
+                self._annoncer("QLC+ OFFLINE - nothing done")
+            elif NOTE_SAVE in self.tenus:
+                self.mem.enregistrer(d1 - NOTE_F1 + 1)
+            else:
+                self.mem.rappeler(d1 - NOTE_F1 + 1, now)
+        elif d1 in (NOTE_CH_L, NOTE_CH_R):
+            self.mem.changer_bank(-1 if d1 == NOTE_CH_L else 1)
 
     # -- cue list : molette + GO ---------------------------------------------------------------------------
     def _nb_cues(self):
@@ -524,6 +602,8 @@ class ModeLumiere(Mode):
                 self._cc(u, CC_RING + ch, 0x20 | pos if pos else 0, force)
             if not self.en_ligne and unit.kind == "main" and self.lien:
                 bot = ("QLC+ OFFLINE %s:%d" % (self.lien.host, self.lien.port)).center(56)[:56]
+            elif unit.kind == "main" and self.t_annonce:
+                bot = self.annonce.center(56)[:56]
             elif unit.kind == "main" and self.t_curseur and self.curseur is not None:
                 now_txt = ("%d %s" % (self.cue + 1, ascii7(self._nom_cue(self.cue), 16))) if self.cue >= 0 else "-"
                 bot = ("CUE %s   >> GO : %d %s" % (now_txt, self.curseur + 1,
@@ -540,6 +620,7 @@ class ModeLumiere(Mode):
                 self._segments(u, force)
                 self._transport(u, force)
                 self._banks(u, force)
+                self._memoires(u, force)
 
     def _banks(self, u, force):
         """◄ BANK ► allumées quand une page existe de ce côté du frame EXEC (ou pendant l'appui)."""
@@ -548,6 +629,14 @@ class ModeLumiere(Mode):
         boucle = bool(f and f.get("pagesLoop")) and tot > 1
         self._led(u, NOTE_BANK_L, boucle or cur > 0 or NOTE_BANK_L in self.tenus, force)
         self._led(u, NOTE_BANK_R, boucle or cur < tot - 1 or NOTE_BANK_R in self.tenus, force)
+
+    def _memoires(self, u, force):
+        m = self.mem
+        for i in range(PAR_BANK):
+            self._led(u, NOTE_F1 + i, m.dernier == (m.bank, i + 1) or NOTE_F1 + i in self.tenus, force)
+        self._led(u, NOTE_SAVE, NOTE_SAVE in self.tenus, force)
+        self._led(u, NOTE_CH_L, m.bank > 1 or NOTE_CH_L in self.tenus, force)
+        self._led(u, NOTE_CH_R, m.banque.plus_loin(m.bank) or NOTE_CH_R in self.tenus, force)
 
     def _vumetres(self, now):
         """Vumètre de chaque tranche = niveau réel de l'executor (fader x Grand Master), seulement si affiché."""
@@ -599,7 +688,8 @@ class ModeLumiere(Mode):
         page = (self.frame.get("currentPage", 0) + 1) if self.frame else 1
         cue = "%d" % (self.cue + 1) if self.cuelist and self.cue >= 0 else ""
         if self.curseur is not None:                      # cue en cours à gauche, cue visée à droite
-            cue = "%-3s    %3d" % (cue, self.curseur + 1)
+            cue = "%-3s %3d" % (cue, self.curseur + 1)
+        cue = "%3d%7s" % (self.mem.bank, cue)             # 3 chiffres de gauche : bank de mémoires
         a = seg_codes("%2d" % page, 2)
         codes = [(CC_ASSIGN_L, a[0]), (CC_ASSIGN_R, a[1])]
         t = seg_codes(cue, 10)
