@@ -109,7 +109,7 @@ class Push2Display:
     """Thread d'affichage : rend le dernier DisplayModel à `fps` et se reconnecte tout seul."""
 
     def __init__(self, fps: float = 20) -> None:
-        self.model = DisplayModel(title="push-xtouch-resolume", status="démarrage…")
+        self.model = DisplayModel(title="Push - Arena", status="démarrage…")
         self.fps = fps
         self.renderer = Renderer()
         self._run = threading.Event()

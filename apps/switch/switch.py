@@ -1,12 +1,14 @@
-"""pavjs super bridge (bientôt « Switch ») — X-Touch + Extender : prêtées à XTouch-LV1 (« LV1 ») ou à X-Touch – QLC+
+"""Switch (ex « pavjs super bridge », renommé le 2026-12-10) — X-Touch + Extender : prêtées à X-Touch – LV1 (« LV1 ») ou à X-Touch – QLC+
 (« Lights »), bascule par SHIFT + DISPLAY. Depuis 0.5.0 (2026-12-10), le mode Lumière est une app à part (X-Touch –
 QLC+, apps/xtouch-qlcplus) : les deux apps sont jointes de la même façon, par le relais netmidi (sb/mode_relais.py).
 
-Plan, choix et résultats : PLAN.md. Lancement : lancer_superbridge.cmd (ou py -I superbridge.py).
-Icône près de l'horloge : réglages, mode, état, quitter. Réglages dans superbridge.json (un par PC).
+Plan, choix et résultats : PLAN.md. Lancement : lancer_switch.cmd (ou py -I switch.py).
+Icône près de l'horloge : réglages, mode, état, quitter. Réglages dans switch.json (un par PC ; au 1er lancement,
+repris de superbridge.json s'il est à côté). Le verrou du cœur garde son ancien nom : un ancien super bridge
+lancé à côté est vu, et celui-ci ne prend pas les X-Touch.
 Lancé par SuperHub (variable SUPERHUB_ETAT) : état envoyé au hub, arrêt propre sur son ordre (superhub_client.py, code commun).
 
-  py -I superbridge.py [--config fichier.json] [--sans-icone] [--seconds N] [--attendre-verrou]
+  py -I switch.py [--config fichier.json] [--sans-icone] [--seconds N] [--attendre-verrou]
 """
 import argparse
 import os
@@ -28,7 +30,7 @@ from sb.journal import log, ouvrir  # noqa: E402
 from sb import liaison as L  # noqa: E402
 from sb.mode_relais import ModeRelais, TOUCHES_LV1  # noqa: E402
 
-VERSION = "0.5.0"                                # 0.3 : Lumière sur QLC+ ; 0.3.2 : saut de cue fiable ; 0.3.3-0.3.4 : SuperHub ; 0.3.5 : fenêtre devant ; 0.3.6 : bascule lente et sûre (gel, mains, recalcul, moteurs), garde moteur, moteurs rattrapés et rafraîchis ; 0.3.7 : compte à rebours de la bascule, aussi dans l'overlay de XTouch-LV1 (0.9.3) ; 0.3.8 : LED allumée tant qu'une touche assignée est appuyée ; 0.3.9 : réinitialisation (SHIFT + SMPTE/BEATS, action Resync) ; 0.4.0 : X-Touch en USB ou en réseau, au choix par surface ; 0.5.0 : Lumière = app X-Touch – QLC+ (relais 9311), bascule seulement vers une app présente, et automatique si l'app affichée s'arrête
+VERSION = "0.6.0"                                # 0.3 : Lumière sur QLC+ ; 0.3.2 : saut de cue fiable ; 0.3.3-0.3.4 : SuperHub ; 0.3.5 : fenêtre devant ; 0.3.6 : bascule lente et sûre (gel, mains, recalcul, moteurs), garde moteur, moteurs rattrapés et rafraîchis ; 0.3.7 : compte à rebours de la bascule, aussi dans l'overlay de XTouch-LV1 (0.9.3) ; 0.3.8 : LED allumée tant qu'une touche assignée est appuyée ; 0.3.9 : réinitialisation (SHIFT + SMPTE/BEATS, action Resync) ; 0.4.0 : X-Touch en USB ou en réseau, au choix par surface ; 0.5.0 : Lumière = app X-Touch – QLC+ (relais 9311), bascule seulement vers une app présente, et automatique si l'app affichée s'arrête ; 0.6.0 : renommé Switch (switch.json, Switch.exe)
 MUTEX_COEUR ="Local\\pavjs_superbridge_coeur"
 
 
@@ -57,7 +59,7 @@ class App:
         t = time.monotonic() + (8 if self.a.attendre_verrou else 0)
         while not verrou.prendre(MUTEX_COEUR):
             if time.monotonic() > t:
-                log("Un super bridge (cœur) tourne déjà sur ce PC : celui-ci ne prend pas les X-Touch.")
+                log("Un Switch ou un super bridge (cœur) tourne déjà sur ce PC : celui-ci ne prend pas les X-Touch.")
                 return False
             time.sleep(0.3)
         if verrou.existe(verrou.ANCIEN_PONT):
@@ -99,7 +101,7 @@ class App:
         extra = {"ext_a_gauche": x["ext_a_gauche"]}       # côté de l'Extender, pour la disposition des apps
         self.core.ajouter(ModeRelais("lumiere", "LIGHTS", "X-Touch - QLC+", cfg["lumiere"]["ip"], cfg["lumiere"]["port"],
                                      extra=extra, log=log))
-        self.core.ajouter(ModeRelais("lv1", "LV1", "XTouch-LV1", cfg["lv1"]["ip"], cfg["lv1"]["port"],
+        self.core.ajouter(ModeRelais("lv1", "LV1", "X-Touch - LV1", cfg["lv1"]["ip"], cfg["lv1"]["port"],
                                      touches=TOUCHES_LV1, extra=extra, log=log))
         self.core.actif = cfg["mode_depart"]
         fd = cfg["fenetre_devant"]
@@ -134,7 +136,7 @@ class App:
     def _etat_hub(self):
         """(niveau, texte, détails) envoyés chaque seconde au hub quand il nous a lancés."""
         if not self.core:
-            return "rouge", "X-Touch core not started (see the super bridge log)", []
+            return "rouge", "X-Touch core not started (see the Switch log)", []
         st = self.liaison.status()
         details, en_ligne = [], 0
         for i, u in enumerate(self.core.units):
@@ -177,7 +179,7 @@ class App:
                   None, ("Version %s" % VERSION, lambda: None), ("Quit", lambda: self.ui.put("quitter"))]
         checked = {lv1: lambda: self.core and self.core.actif == "lv1",
                    lum: lambda: self.core and self.core.actif == "lumiere"}
-        self.tray = TrayIcon("pavjs super bridge %s" % VERSION, items, checked=checked).start()
+        self.tray = TrayIcon("Switch (X-Touch) %s" % VERSION, items, checked=checked).start()
 
     def _basculer(self, nom):
         if self.core:
@@ -212,7 +214,7 @@ class App:
             a = self.annonce.plus_ancien()
             log("Un cœur plus ancien est apparu sur %s : celui-ci rend les X-Touch." % a["host"])
             if self.tray:
-                self.tray.notify("pavjs super bridge", "Another core runs on %s: this one stops." % a["host"])
+                self.tray.notify("Switch", "Another core runs on %s: this one stops." % a["host"])
             self.root.quit()
             return
         if self.t_fin and time.monotonic() > self.t_fin:
@@ -229,9 +231,9 @@ class App:
         self.root.withdraw()
         ok = not err and self.demarrer_coeur()
         # SuperHub : arrêt propre sur son ordre (comme Quit : écrans des X-Touch effacés) et état envoyé chaque seconde
-        superhub_client.ecouter_arret("superbridge", lambda: self.ui.put("quitter"))
-        self.hub = superhub_client.Rapporteur("superbridge")
-        superhub_client.ecouter_actions("superbridge", {
+        superhub_client.ecouter_arret("switch", lambda: self.ui.put("quitter"))
+        self.hub = superhub_client.Rapporteur("switch")
+        superhub_client.ecouter_actions("switch", {
             "lv1": ("X-Touch: mode LV1", lambda: self._basculer("lv1")),
             "lumiere": ("X-Touch: mode Lights", lambda: self._basculer("lumiere")),
             "resync": ("X-Touch: resync", self._resync)}, self.hub)
@@ -261,7 +263,7 @@ class App:
 
 
 def aide_usb(port):
-    """Programme d'aide USB (sb/usb_aide.py), lancé par le super bridge lui-même : ni icône, ni journal, ni verrou."""
+    """Programme d'aide USB (sb/usb_aide.py), lancé par Switch lui-même : ni icône, ni journal, ni verrou."""
     from sb import usb_aide
     try:
         return usb_aide.principal(port)
@@ -279,14 +281,14 @@ def aide_usb(port):
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--usb-aide":
         return aide_usb(int(sys.argv[2]))
-    ap = argparse.ArgumentParser(description="pavjs super bridge (X-Touch + Extender : X-Touch – QLC+ <-> XTouch-LV1).")
-    ap.add_argument("--config", help="fichier de réglages (défaut : superbridge.json à côté du script)")
+    ap = argparse.ArgumentParser(description="Switch (X-Touch + Extender : X-Touch – QLC+ <-> X-Touch – LV1).")
+    ap.add_argument("--config", help="fichier de réglages (défaut : switch.json à côté du script)")
     ap.add_argument("--sans-icone", action="store_true", help="pas d'icône près de l'horloge")
     ap.add_argument("--seconds", type=float, default=0, help="arrêt automatique après N s (essais)")
     ap.add_argument("--attendre-verrou", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
     ouvrir(os.path.join(HERE, "journaux"))
-    log("pavjs super bridge %s - %s" % (VERSION, os.path.abspath(a.config or os.path.join(HERE, config.FICHIER))))
+    log("Switch %s - %s" % (VERSION, os.path.abspath(a.config or os.path.join(HERE, config.FICHIER))))
     try:
         return App(a).run()
     except ValueError as e:

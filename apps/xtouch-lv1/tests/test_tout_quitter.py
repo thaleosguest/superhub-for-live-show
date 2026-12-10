@@ -85,8 +85,8 @@ fermees = []
 n = D.quit_reaper_lv1(LV1_EXE, wins=fen, path_of=chemins.get, post=fermees.append)
 check("REAPER LV1 fermé, pas le REAPER habituel", n == 2 and fermees == [2, 4])
 check("pas installé : rien", D.quit_reaper_lv1(None, wins=fen, path_of=chemins.get, post=fermees.append) == 0)
-check("libellé complet", D.quit_all_label("http://x", LV1_EXE) == "Tout quitter (XTouch-LV1 + X/M32 Gain Recall + REAPER LV1)")
-check("libellé REAPER seul", D.quit_all_label(None, LV1_EXE) == "Tout quitter (XTouch-LV1 + REAPER LV1)")
+check("libellé complet", D.quit_all_label("http://x", LV1_EXE) == "Tout quitter (X-Touch – LV1 + X/M32 Gain Recall + VSC – REAPER)")
+check("libellé REAPER seul", D.quit_all_label(None, LV1_EXE) == "Tout quitter (X-Touch – LV1 + VSC – REAPER)")
 check("rien à fermer en plus : masqué", D.quit_all_label(None, None) is None)
 
 print("OK" if ok else "ÉCHEC : " + ", ".join(why))

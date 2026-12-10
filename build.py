@@ -1,20 +1,21 @@
 #!/usr/bin/env python3
-"""Compilation de SuperHub for Live Show : dist\\SuperHub_Setup_<version>.exe (un seul exe qui installe tout).
+"""Compilation de SuperHub for LV1/QLC+/ARENA : dist\\SuperHub_Setup_<version>.exe (un seul exe qui installe tout).
 
     py build.py                      # tout
-    py build.py --sans-pxr           # garder le pxr déjà compilé (build\\out\\pxr)…  (idem --sans-<module>)
+    py build.py --sans-pusharena     # garder Push – Arena déjà compilé (build\\out\\push-arena)…  (idem --sans-<module>)
 
 Sources des modules : dans ce dépôt, apps\\<app> (chemins modifiables) :
-  --superbridge apps\\superbridge       (0.5.0, futur Switch)
-  --xtouch      apps\\xtouch-lv1        (0.9.4)
+  --switch      apps\\switch            (0.6.0, ex super bridge)
+  --xtouch      apps\\xtouch-lv1        (0.9.4, X-Touch – LV1)
   --xtouchqlc   apps\\xtouch-qlcplus    (0.1.0)
   --gainrecall  apps\\x32-gain-recall   (3.3.0-a6)
-  --pxr         apps\\pxr               (0.2.3, venv Python 3.12 à lui : apps\\pxr\\.venv, voir apps\\pxr\\requirements-lock.txt)
+  --pusharena   apps\\push-arena        (0.2.3, ex pxr ; venv Python 3.12 à lui : apps\\push-arena\\.venv, voir
+                                        apps\\push-arena\\requirements-lock.txt)
 
-Pourquoi plusieurs exes et pas un seul : XTouch-LV1 et Gain Recall ont chacun un paquet « lv1 » différent, et pxr
-exige son Python 3.12 (python-rtmidi). Chaque module est donc compilé comme il l'est seul ; l'installeur les pose tous
+Pourquoi plusieurs exes et pas un seul : X-Touch – LV1 et Gain Recall ont chacun un paquet « lv1 » différent, et
+Push – Arena exige son Python 3.12 (python-rtmidi). Chaque module est donc compilé comme il l'est seul ; l'installeur les pose tous
 dans un dossier (SuperHub.exe + modules\\…) et le hub les lance : une installation, une icône.
-Hub, super bridge, XTouch-LV1, X-Touch – QLC+ et Gain Recall : Python du lanceur « py » (PyInstaller + PySide6 requis).
+Hub, Switch, X-Touch – LV1, X-Touch – QLC+ et Gain Recall : Python du lanceur « py » (PyInstaller + PySide6 requis).
 """
 import argparse
 import os
@@ -78,12 +79,12 @@ def hub(ico):
                  os.path.join(ICI, "hub.py")], ICI)
 
 
-def superbridge(src):
-    pyinstaller(["--noconsole", "--name", "SuperBridge", "--distpath", OUT, "--paths", src, "--paths", COMMUN,
+def switch(src):
+    pyinstaller(["--noconsole", "--name", "Switch", "--distpath", OUT, "--paths", src, "--paths", COMMUN,
                  "--hidden-import", "sb.reglages", "--hidden-import", "tray", "--hidden-import", "winmidi",
                  "--hidden-import", "fenetres_win",
-                 os.path.join(src, "superbridge.py")], src)
-    sb = os.path.join(OUT, "SuperBridge", "sb")            # lus par la page de réglages du hub (même code)
+                 os.path.join(src, "switch.py")], src)
+    sb = os.path.join(OUT, "Switch", "sb")            # lus par la page de réglages du hub (même code)
     os.makedirs(sb, exist_ok=True)
     for f in ("config.py", "cartes.py"):
         shutil.copy2(os.path.join(src, "sb", f), os.path.join(sb, f))
@@ -132,13 +133,13 @@ def gainrecall(src):
             shutil.copy2(os.path.join(src, f), os.path.join(OUT, "gain-recall", f))
 
 
-def pxr(src):
-    """Le script de pxr lui-même (son venv Python 3.12) : on reprend son application compilée (build\\stage\\payload)."""
+def pusharena(src):
+    """Le script de Push – Arena lui-même (son venv Python 3.12) : on reprend son application compilée (build\\stage\\payload)."""
     py = os.path.join(src, ".venv", "Scripts", "python.exe")
     r = subprocess.run([py, os.path.join(src, "packaging", "build.py")], cwd=src)
     if r.returncode:
-        raise SystemExit("ÉCHEC de la compilation de pxr (code %d)" % r.returncode)
-    d = os.path.join(OUT, "pxr")
+        raise SystemExit("ÉCHEC de la compilation de Push – Arena (code %d)" % r.returncode)
+    d = os.path.join(OUT, "push-arena")
     shutil.rmtree(d, ignore_errors=True)
     shutil.copytree(os.path.join(src, "build", "stage", "payload"), d)
 
@@ -148,13 +149,13 @@ def assembler(ver):
     shutil.rmtree(os.path.join(BUILD, "stage"), ignore_errors=True)
     shutil.copytree(os.path.join(OUT, "SuperHub"), stage)
     m = os.path.join(stage, "modules")
-    for src, dst in (("SuperBridge", "superbridge"), ("XTouch-LV1", "xtouch-lv1"), ("XTouch-QLCplus", "xtouch-qlcplus"),
-                     ("gain-recall", "gain-recall"), ("pxr", "pxr")):
+    for src, dst in (("Switch", "switch"), ("XTouch-LV1", "xtouch-lv1"), ("XTouch-QLCplus", "xtouch-qlcplus"),
+                     ("gain-recall", "gain-recall"), ("push-arena", "push-arena")):
         shutil.copytree(os.path.join(OUT, src), os.path.join(m, dst),     # jamais de journal ni de réglage d'essai
-                        ignore=shutil.ignore_patterns("journaux", "*_journal_*", "superbridge.json",
+                        ignore=shutil.ignore_patterns("journaux", "*_journal_*", "superbridge.json", "switch.json",
                                                       "xtouch_qlcplus.json", "*console*.txt"))
     with open(os.path.join(stage, "VERSION.txt"), "w", encoding="utf-8") as f:
-        f.write("SuperHub for Live Show %s\n" % ver)
+        f.write("SuperHub for LV1/QLC+/ARENA %s\n" % ver)
     return stage
 
 
@@ -169,25 +170,25 @@ def installeur(ver, ico, stage):
 
 def main():
     apps = os.path.join(ICI, "apps")
-    ap = argparse.ArgumentParser(description="Compilation de SuperHub for Live Show")
-    ap.add_argument("--superbridge", default=os.path.join(apps, "superbridge"))
+    ap = argparse.ArgumentParser(description="Compilation de SuperHub for LV1/QLC+/ARENA")
+    ap.add_argument("--switch", default=os.path.join(apps, "switch"))
     ap.add_argument("--xtouch", default=os.path.join(apps, "xtouch-lv1"))
     ap.add_argument("--xtouchqlc", default=os.path.join(apps, "xtouch-qlcplus"))
     ap.add_argument("--gainrecall", default=os.path.join(apps, "x32-gain-recall"))
-    ap.add_argument("--pxr", default=os.path.join(apps, "pxr"))
-    for m in ("hub", "superbridge", "xtouch", "xtouchqlc", "gainrecall", "pxr"):
+    ap.add_argument("--pusharena", default=os.path.join(apps, "push-arena"))
+    for m in ("hub", "switch", "xtouch", "xtouchqlc", "gainrecall", "pusharena"):
         ap.add_argument("--sans-" + m, action="store_true", help="garder la compilation précédente de " + m)
     a = ap.parse_args()
     ver = version()
     os.makedirs(OUT, exist_ok=True)
     print("SuperHub %s — sources :" % ver)
-    for nom in ("superbridge", "xtouch", "xtouchqlc", "gainrecall", "pxr"):
+    for nom in ("switch", "xtouch", "xtouchqlc", "gainrecall", "pusharena"):
         print("  %-12s %s  %s" % (nom, getattr(a, nom), git_etat(getattr(a, nom))))
     ico = icone()
-    etapes = (("hub", lambda: hub(ico)), ("superbridge", lambda: superbridge(a.superbridge)),
+    etapes = (("hub", lambda: hub(ico)), ("switch", lambda: switch(a.switch)),
               ("xtouch", lambda: xtouch(a.xtouch)), ("xtouchqlc", lambda: xtouchqlc(a.xtouchqlc)),
               ("gainrecall", lambda: gainrecall(a.gainrecall)),
-              ("pxr", lambda: pxr(a.pxr)))
+              ("pusharena", lambda: pusharena(a.pusharena)))
     for nom, faire in etapes:
         if getattr(a, "sans_" + nom):
             print("== %s : compilation précédente gardée" % nom)

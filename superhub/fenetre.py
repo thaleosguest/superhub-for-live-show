@@ -224,7 +224,7 @@ class Fenetre(QWidget):
         titres = QVBoxLayout()
         t = QLabel("SuperHub")
         t.setObjectName("titre")
-        s = QLabel("for Live Show · v%s%s" % (VERSION, " · DEMO (fake modules)" if demo else ""))
+        s = QLabel("for LV1 / QLC+ / ARENA · v%s%s" % (VERSION, " · DEMO (fake modules)" if demo else ""))
         s.setObjectName("sous")
         titres.addWidget(t)
         titres.addWidget(s)
@@ -232,7 +232,7 @@ class Fenetre(QWidget):
         haut.addWidget(QLabel("Profile"))
         self.profil = QComboBox()
         self.profil.setMinimumWidth(130)
-        self.profil.setToolTip("Recall a place: modules enabled, Super Bridge settings, Arena address")
+        self.profil.setToolTip("Recall a place: modules enabled, X-Touch settings, Arena address")
         self.profil.activated.connect(self._choisir_profil)
         haut.addWidget(self.profil)
         sauver = QPushButton("Save…")
@@ -254,7 +254,7 @@ class Fenetre(QWidget):
             b = QFrame()
             b.setObjectName("bandeau")
             hb = QHBoxLayout(b)
-            hb.addWidget(QLabel("Not running as administrator: XTouch-LV1 and X32 Gain Recall can't be started."), 1)
+            hb.addWidget(QLabel("Not running as administrator: X-Touch – LV1 and X32 Gain Recall can't be started."), 1)
             rb = QPushButton("Restart as administrator")
             rb.clicked.connect(self._relancer_admin)
             hb.addWidget(rb)
@@ -341,7 +341,7 @@ class Fenetre(QWidget):
             self._remplir_profils()
             return
         if nom != self.reglages.get("profil") and not self._confirmer(
-                "Switch to profile « %s »?\n\nModules enabled, Super Bridge settings and Arena address are "
+                "Switch to profile « %s »?\n\nModules enabled, X-Touch settings and Arena address are "
                 "recalled; running modules whose settings change are restarted." % nom):
             self._remplir_profils()
             return

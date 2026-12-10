@@ -1,8 +1,8 @@
 """Installateur de Push X-Touch Resolume (compilé en un seul .exe par packaging/build.py, qui y embarque l'application).
 
 Installe pour l'utilisateur courant, sans droits administrateur :
-  programme   %LOCALAPPDATA%\\Programs\\push-xtouch-resolume   (remplacé à chaque mise à jour)
-  réglages    %APPDATA%\\push-xtouch-resolume                  (jamais écrasés ; créés au 1er lancement)
+  programme   %LOCALAPPDATA%\\Programs\\push-arena             (remplacé à chaque mise à jour)
+  réglages    %APPDATA%\\push-arena                            (jamais écrasés ; créés au 1er lancement)
   menu Démarrer, bureau (option), démarrage de Windows (option), entrée dans « Applications installées ».
 
 Usage : Setup.exe                          interface
@@ -19,9 +19,9 @@ import sys
 import time
 from pathlib import Path
 
-APP_ID = "push-xtouch-resolume"
-APP_NAME = "Push X-Touch Resolume"
-EXE = "PushXTouchResolume.exe"
+APP_ID = "push-arena"
+APP_NAME = "Push – Arena"
+EXE = "Push-Arena.exe"
 VERSION = "0.2.3"                     # = pxr.__version__ (build.py vérifie)
 UNINSTALL_EXE = "uninstall.exe"
 REG_KEY = rf"Software\Microsoft\Windows\CurrentVersion\Uninstall\{APP_ID}"

@@ -19,6 +19,14 @@ def charger(chemin=FICHIER):
         return defaut()
     for k, v in DEFAUT.items():
         r.setdefault(k, json.loads(json.dumps(v)))
+    from . import modules
+    avant = json.dumps(r, ensure_ascii=False, indent=2)
+    if modules.migrer(r):                  # étape 4 (2026-12-10) : anciens ids des modules -> nouveaux
+        copie = os.path.splitext(chemin)[0] + ".avant-0.2.0.json"
+        if not os.path.exists(copie):      # l'original reste à côté, une fois
+            with open(copie, "w", encoding="utf-8") as f:
+                f.write(avant)
+        enregistrer(r, chemin)
     return r
 
 

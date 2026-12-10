@@ -144,7 +144,7 @@ try:
         startfile = getattr(os, "startfile", None)
         os.startfile = ouverts.append
         try:
-            px = PAGES["xtouch"](M.Module([d for d in M.definitions() if d["id"] == "xtouch"][0], tmp, print))
+            px = PAGES["xtouch-lv1"](M.Module([d for d in M.definitions() if d["id"] == "xtouch-lv1"][0], tmp, print))
             px.reaper_loin.setChecked(True)
             px.reaper_ip.setText("192.0.2.7")
             px._connecter()

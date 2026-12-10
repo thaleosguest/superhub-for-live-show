@@ -1,11 +1,11 @@
-"""Programme d'aide USB (0.4.0) : tient les ports MIDI Windows des X-Touch pour le super bridge.
+"""Programme d'aide USB (0.4.0) : tient les ports MIDI Windows des X-Touch pour Switch.
 
 Pourquoi un programme à part : dans un programme déjà lancé, le MIDI de Windows (winmm) ne voit ni débranchement ni
 rebranchement (liste figée) ; rouvrir la X-Touch rebranchée échoue (« Undefined external error ») ou bloque (essai de
 Joseph du 2026-12-08 : cœur figé à 01:21:25). Un programme fraîchement lancé, lui, voit la liste à jour. Le super
 bridge (``sb/liaison.py``, ``LiaisonUsb``) relance donc ce programme à chaque branchement / débranchement.
 
-Lancé par ``superbridge.py --usb-aide PORT`` (ou ``SuperBridge.exe --usb-aide PORT``) : il se connecte en TCP à
+Lancé par ``switch.py --usb-aide PORT`` (ou ``Switch.exe --usb-aide PORT``) : il se connecte en TCP à
 127.0.0.1:PORT, lit une ligne JSON ``{"devices": [{"kind", "usb_port"}, ...]}``, ouvre les ports trouvés puis relaie.
 
 Trames dans les deux sens : type (1 octet), unité (1 octet), longueur (2 octets, gros-boutiste), données.

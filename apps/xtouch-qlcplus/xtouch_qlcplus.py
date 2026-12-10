@@ -47,6 +47,8 @@ class App:
         self.a = a
         self.chemin = a.config or os.path.join(HERE, config.FICHIER)
         ancien = os.path.join(os.path.dirname(HERE), "superbridge", "superbridge.json")   # à côté, une fois installée
+        if not os.path.exists(ancien):                    # étape 4 : Switch (switch.json copié de superbridge.json)
+            ancien = os.path.join(os.path.dirname(HERE), "switch", "switch.json")
         self.cfg = config.charger(self.chemin, ancien)
         if not os.path.exists(self.chemin):               # 1er lancement : réglages repris gardés (Switch ne les a plus)
             try:

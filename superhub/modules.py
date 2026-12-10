@@ -12,11 +12,17 @@ Chaque module est décrit par un dictionnaire (valeurs par défaut ci-dessous, r
 - ``switch`` (apps X-Touch, 2026-12-10) : id du module qui leur prête la X-Touch (Switch, ex-super bridge) ; il est
   démarré avec la 1re d'entre elles et arrêté après la dernière. ``cache`` : module sans carte (Switch).
   ``actions_switch`` : actions de Switch montrées sur la carte de l'app (afficher l'app sur la X-Touch, resync).
+
+Noms de 2026-12-10 (étape 4) : ids ``switch`` (ex ``superbridge``), ``xtouch-lv1`` (ex ``xtouch``), ``push-arena``
+(ex ``pxr``) ; ``migrer`` reprend les réglages et profils enregistrés sous les anciens ids. Les verrous de Switch et
+de Push – Arena gardent leur ancien nom : une ancienne version lancée à côté est vue comme déjà là (un seul maître
+par X-Touch, une seule passerelle sur le Push 2).
 """
 import copy
 import glob
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -28,7 +34,7 @@ from . import winproc
 PROGRAMS = r"%LOCALAPPDATA%\Programs"
 # Hub lancé depuis les sources : le code des apps est dans le même dépôt (apps\<app>)
 APPS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apps")
-SB_SOURCES = os.path.join(APPS, "superbridge")
+SB_SOURCES = os.path.join(APPS, "switch")
 XQ_SOURCES = os.path.join(APPS, "xtouch-qlcplus")
 
 # Ordre = ordre de démarrage (Gain Recall avant XTouch-LV1 qui le lit) ; Switch après les apps X-Touch (arrêté avant
@@ -51,8 +57,8 @@ DEFAUTS = [
     },
     {
         "id": "reaper",
-        "nom": "REAPER LV1",
-        "role": "REAPER for the LV1 (recording, playback, X-Touch transport)",
+        "nom": "VSC – REAPER",
+        "role": "REAPER for the LV1: virtual soundcheck, recording, playback (X-Touch transport)",
         "cmd": [PROGRAMS + r"\REAPER LV1\reaper.exe"],
         "cwd": PROGRAMS + r"\REAPER LV1",
         "exe": PROGRAMS + r"\REAPER LV1\reaper.exe",
@@ -63,18 +69,18 @@ DEFAUTS = [
         "admin": False,
     },
     {
-        "id": "xtouch",
-        "nom": "XTouch-LV1",
+        "id": "xtouch-lv1",
+        "nom": "X-Touch – LV1",
         "role": "X-Touch + Extender as the LV1 control surface",
         "cmd": [PROGRAMS + r"\XTouch-LV1\XTouch-LV1.exe"],
         "cwd": PROGRAMS + r"\XTouch-LV1",
         "exe": PROGRAMS + r"\XTouch-LV1\XTouch-LV1.exe",
         "detect": {"mutex": "Local\\XTouchLV1_Bridge"},
-        "arret": {"evenement": "Local\\superhub-xtouch-quit"},           # 0.9.2 et plus ; avant : arrêt forcé
+        "arret": {"evenement": "Local\\superhub-xtouch-lv1-quit"},           # 0.9.2 et plus ; avant : arrêt forcé
         "journal": [PROGRAMS + r"\XTouch-LV1\xtouch_journal_*.txt"],
         "compagnon": {"nom": "eMotion LV1", "actif": True,
                       "exe": r"C:\Program Files (x86)\Waves\eMotion LV1\eMotion LV1.exe", "args": []},
-        "switch": "superbridge",
+        "switch": "switch",
         "actions_switch": [["lv1", "X-Touch: show the LV1 (SHIFT + DISPLAY)"], ["resync", "X-Touch: resync"]],
         "admin": True,
     },
@@ -92,34 +98,34 @@ DEFAUTS = [
         # Application ouverte au Start si elle ne tourne pas (jamais fermée par le hub) : QLC+ avec l'accès web (-w)
         "compagnon": {"nom": "QLC+", "actif": True, "exe": r"C:\QLC+5\qlcplus5.exe",
                       "args": ["-w", "-o", r"C:\superbridge\qlcplus\pavjs_SyncTest_portable.qxw"]},
-        "switch": "superbridge",
+        "switch": "switch",
         "actions_switch": [["lumiere", "X-Touch: show QLC+ (SHIFT + DISPLAY)"], ["resync", "X-Touch: resync"]],
         "admin": False,
     },
     {
-        "id": "superbridge",
-        "nom": "Super Bridge",
+        "id": "switch",
+        "nom": "Switch",
         "role": "Lends the X-Touch to the X-Touch apps (SHIFT + DISPLAY); started and stopped with them",
-        "cmd": ["py", "-I", os.path.join(SB_SOURCES, "superbridge.py")],
+        "cmd": ["py", "-I", os.path.join(SB_SOURCES, "switch.py")],
         "cwd": SB_SOURCES,
         "exe": "",
-        "ligne": "superbridge.py",
+        "ligne": "switch.py",
         "detect": {"mutex": "Local\\pavjs_superbridge_coeur"},
-        "arret": {"evenement": "Local\\superhub-superbridge-quit"},      # contrat « mode hub » (H2)
+        "arret": {"evenement": "Local\\superhub-switch-quit"},      # contrat « mode hub » (H2)
         "journal": [os.path.join(SB_SOURCES, "journaux", "*.txt")],
         "cache": True,
         "admin": False,
     },
     {
-        "id": "pxr",
-        "nom": "Push → Arena",
-        "role": "Push 2 triggers clips and effects in Resolume Arena (pxr)",
-        "cmd": [PROGRAMS + r"\push-xtouch-resolume\PushXTouchResolume.exe"],
-        "cwd": PROGRAMS + r"\push-xtouch-resolume",
-        "exe": PROGRAMS + r"\push-xtouch-resolume\PushXTouchResolume.exe",
-        "detect": {"mutex": "Local\\push-xtouch-resolume"},
-        "arret": {"evenement": "Local\\push-xtouch-resolume-quit"},
-        "journal": [r"%APPDATA%\push-xtouch-resolume\logs\pxr.log"],
+        "id": "push-arena",
+        "nom": "Push – Arena",
+        "role": "Push 2 triggers clips and effects in Resolume Arena",
+        "cmd": [PROGRAMS + r"\push-arena\Push-Arena.exe"],
+        "cwd": PROGRAMS + r"\push-arena",
+        "exe": PROGRAMS + r"\push-arena\Push-Arena.exe",
+        "detect": {"mutex": "Local\\push-xtouch-resolume"},          # ancien nom gardé (voir en tête)
+        "arret": {"evenement": "Local\\push-arena-quit"},
+        "journal": [r"%APPDATA%\push-arena\logs\pxr.log"],
         # Arena sur CE PC seulement (aujourd'hui il tourne sur arena-pc) : désactivé par défaut
         "compagnon": {"nom": "Resolume Arena", "actif": False, "exe": r"C:\Program Files\Resolume Arena\Arena.exe",
                       "args": []},
@@ -130,18 +136,18 @@ DEFAUTS = [
 MODULES_INSTALLES = {
     # SuperHub installé (exe compilé, H4) : chaque module est dans <dossier de SuperHub>\modules\<dossier>
     "gainrecall": ("gain-recall", "XM32_Gain_Recall_LV1.exe", [], None),
-    "xtouch": ("xtouch-lv1", "XTouch-LV1.exe",
+    "xtouch-lv1": ("xtouch-lv1", "XTouch-LV1.exe",
                # relais du super bridge, Gain Recall et REAPER LV1 lancés par le hub
                ["--clic-lv1", "--attendre", "--sans-usb", "--sans-recherche", "--rtpmidi", "aucun",
                 "--sans-gain-recall", "--sans-reaper-lv1"], "xtouch_journal_*.txt"),
     "xtouch-qlcplus": ("xtouch-qlcplus", "XTouch-QLCplus.exe", [], r"journaux\*.txt"),
-    "superbridge": ("superbridge", "SuperBridge.exe", [], r"journaux\*.txt"),
-    "pxr": ("pxr", "PushXTouchResolume.exe", [], None),
+    "switch": ("switch", "Switch.exe", [], r"journaux\*.txt"),
+    "push-arena": ("push-arena", "Push-Arena.exe", [], None),
 }
 
 
 def defauts_installes(racine):
-    """Les définitions quand SuperHub est installé dans ``racine`` (REAPER LV1 reste celui de Total Control)."""
+    """Les définitions quand SuperHub est installé dans ``racine`` (VSC – REAPER reste celui de Total Control)."""
     out = copy.deepcopy(DEFAUTS)
     for d in out:
         if d["id"] not in MODULES_INSTALLES:
@@ -156,6 +162,71 @@ def defauts_installes(racine):
 
 if getattr(sys, "frozen", False):
     DEFAUTS = defauts_installes(os.path.dirname(sys.executable))
+
+def dossier_push_arena():
+    """Réglages de Push – Arena : %APPDATA%\\push-arena. Étape 4 (2026-12-10) : config.yaml et mapping.yaml de
+    l'ancien dossier (%APPDATA%\\push-xtouch-resolume) y sont COPIÉS s'ils manquent (l'ancien ne bouge pas)."""
+    base = os.environ.get("APPDATA", "")
+    neuf, ancien = os.path.join(base, "push-arena"), os.path.join(base, "push-xtouch-resolume")
+    for f in ("config.yaml", "mapping.yaml"):
+        if not os.path.exists(os.path.join(neuf, f)) and os.path.exists(os.path.join(ancien, f)):
+            try:
+                os.makedirs(neuf, exist_ok=True)
+                shutil.copy2(os.path.join(ancien, f), os.path.join(neuf, f))
+            except OSError:
+                pass
+    return neuf
+
+
+def config_push_arena():
+    return os.path.join(dossier_push_arena(), "config.yaml")
+
+
+# Étape 4 (2026-12-10) : anciens ids -> nouveaux, et dossiers / exes des modules installés renommés
+ANCIENS_IDS = {"superbridge": "switch", "xtouch": "xtouch-lv1", "pxr": "push-arena"}
+ANCIENS_CHEMINS = ((r"\modules\superbridge\SuperBridge.exe", r"\modules\switch\Switch.exe"),
+                   (r"\modules\superbridge", r"\modules\switch"),
+                   (r"\modules\pxr\PushXTouchResolume.exe", r"\modules\push-arena\Push-Arena.exe"),
+                   (r"\modules\pxr", r"\modules\push-arena"))
+
+
+def _chemins(v):
+    if isinstance(v, str):
+        for a, n in ANCIENS_CHEMINS:
+            if v.lower().endswith(a.lower()) or (a.lower() + "\\") in v.lower():
+                i = v.lower().index(a.lower())
+                return v[:i] + n + v[i + len(a):]
+        return v
+    if isinstance(v, list):
+        return [_chemins(e) for e in v]
+    if isinstance(v, dict):
+        return {k: _chemins(e) for k, e in v.items()}
+    return v
+
+
+def migrer_ids(d):
+    """Dictionnaire indexé par id de module : clés des anciens ids renommées (le nouvel id gagne s'il est déjà là),
+    chemins des anciens dossiers de modules installés remplacés. Renvoie True si quelque chose a changé."""
+    change = False
+    for ancien, neuf in ANCIENS_IDS.items():
+        if ancien in d:
+            v = d.pop(ancien)
+            d.setdefault(neuf, _chemins(v))
+            change = True
+    return change
+
+
+def migrer(reglages):
+    """superhub.json d'avant l'étape 4 : modules, et dans chaque profil actifs / modules / réglages des apps.
+    Renvoie True si quelque chose a changé (à enregistrer)."""
+    change = migrer_ids(reglages.setdefault("modules", {}))
+    for p in (reglages.get("profils") or {}).values():
+        if isinstance(p, dict):
+            change = migrer_ids(p) | change
+            for cle in ("actifs", "modules"):
+                if isinstance(p.get(cle), dict):
+                    change = migrer_ids(p[cle]) | change
+    return change
 
 # États (affichés par la fenêtre ; textes d'écran en anglais, choix de Joseph)
 ARRETE, DEMARRAGE, MARCHE, EXTERNE, ARRET, PLANTE, ERREUR = (
@@ -198,7 +269,7 @@ def definitions_demo(python, racine):
         m = dict(d, exe="", ligne="", journal=[], admin=False, cwd=racine, detect={"mutex": verrou}, arret={},
                  compagnon={}, actions_hub=[], adaptateur=None)      # démo : jamais les vraies applications
         m["cmd"] = [python, "-m", "superhub.factice", verrou]
-        if d["id"] in ("pxr", "gainrecall"):
+        if d["id"] in ("push-arena", "gainrecall"):
             m["cmd"].append(verrou + "_quit")
             m["arret"] = {"evenement": verrou + "_quit"}
         out.append(m)

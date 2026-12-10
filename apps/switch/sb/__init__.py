@@ -1,7 +1,7 @@
-"""pavjs super bridge : cœur X-Touch (bascule LV1 / Lumière), réglages, verrous.
+"""Switch (ex super bridge) : cœur X-Touch (bascule LV1 / Lumière), réglages, verrous.
 
 Depuis les sources, rend importable le code commun du dépôt (dossier ``commun`` : rtpmidi, netmidi, winmidi, tray,
-superhub_client). Compilé, le super bridge a déjà ce code en lui (PyInstaller ``--paths``) : rien à faire.
+superhub_client). Compilé, Switch a déjà ce code en lui (PyInstaller ``--paths``) : rien à faire.
 """
 import os as _os
 import sys as _sys

@@ -1,4 +1,4 @@
-"""Compilation de l'installateur : dist/PushXTouchResolume_Setup_<version>.exe
+"""Compilation de l'installateur : dist/Push-Arena_Setup_<version>.exe
 
     .venv\\Scripts\\python.exe packaging\\build.py
 
@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "build"
 DIST = ROOT / "dist"
-APP = "PushXTouchResolume"
+APP = "Push-Arena"
 sys.path.insert(0, str(ROOT / "src"))
 
 

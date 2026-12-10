@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""SuperHub for Live Show — lance, arrête et surveille les programmes du spectacle depuis une seule fenêtre.
+"""SuperHub for LV1/QLC+/ARENA — lance, arrête et surveille les programmes du spectacle depuis une seule fenêtre.
 
-    py hub.py              # demande les droits administrateur (XTouch-LV1 et Gain Recall en ont besoin)
+    py hub.py              # demande les droits administrateur (X-Touch – LV1 et Gain Recall en ont besoin)
     py hub.py --demo       # faux modules, pour essayer la fenêtre sans matériel (pas d'admin, réglages non écrits)
-    py hub.py --sans-admin # sans demander l'admin (XTouch-LV1 et Gain Recall ne pourront pas démarrer)
+    py hub.py --sans-admin # sans demander l'admin (X-Touch – LV1 et Gain Recall ne pourront pas démarrer)
 
 Étape H1 : les 4 programmes sont lancés tels quels (exe installés, super bridge en sources).
 """

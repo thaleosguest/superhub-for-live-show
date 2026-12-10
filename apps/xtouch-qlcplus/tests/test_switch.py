@@ -1,4 +1,4 @@
-"""X-Touch – QLC+ derrière Switch, de bout en bout : vrai cœur de Switch (apps/superbridge, appareil faux) <-> relais
+"""X-Touch – QLC+ derrière Switch, de bout en bout : vrai cœur de Switch (apps/switch, appareil faux) <-> relais
 netmidi (TCP local) <-> hôte de l'app <-> faux QLC+.
 
 Écrans des executors jusqu'à l'appareil, fader -> QLC+, touches assignées annoncées (trame C), relecture de QLC+ à la
@@ -16,7 +16,7 @@ import time
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(ICI))
 sys.path.insert(0, ICI)
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(ICI)), "superbridge"))   # Switch (sources)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(ICI)), "switch"))        # Switch (sources)
 
 import xq  # noqa: E402,F401
 from fake_qlc import FauxQlc  # noqa: E402

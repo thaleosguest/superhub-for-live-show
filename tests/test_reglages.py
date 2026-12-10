@@ -1,5 +1,5 @@
 """Test de la fenêtre « Settings » (sans écran : Qt offscreen) : onglet Program et page du super bridge.
-Rien n'est écrit chez Joseph : réglages du hub et superbridge.json dans un dossier temporaire.
+Rien n'est écrit chez Joseph : réglages du hub et switch.json dans un dossier temporaire.
 
     py tests/test_reglages.py
 """
@@ -37,19 +37,19 @@ check("arguments vides", winproc.decouper_ligne("  ") == [])
 
 # 2. onglet Program : seuls les écarts au défaut vont dans superhub.json
 reg = config.defaut()
-mod = M.Module([d for d in M.definitions() if d["id"] == "xtouch"][0], tmp, print)
+mod = M.Module([d for d in M.definitions() if d["id"] == "xtouch-lv1"][0], tmp, print)
 p = PageProgramme(mod)
 p.appliquer(reg)
-check("défaut : rien d'écrit", reg["modules"]["xtouch"] == {})
+check("défaut : rien d'écrit", reg["modules"]["xtouch-lv1"] == {})
 p.exe.setText(r"C:\test\XTouch-LV1.exe")
 p.args.setText('--attendre --dossier "C:\\a b"')
 p.appliquer(reg)
-o = reg["modules"]["xtouch"]
+o = reg["modules"]["xtouch-lv1"]
 check("cmd écrite", o.get("cmd") == [r"C:\test\XTouch-LV1.exe", "--attendre", "--dossier", r"C:\a b"])
 check("exe suivi", o.get("exe") == r"C:\test\XTouch-LV1.exe" and mod.d["exe"] == r"C:\test\XTouch-LV1.exe")
 p._defaut()
 p.appliquer(reg)
-check("retour au défaut", reg["modules"]["xtouch"] == {} and mod.d["cmd"] == M.definitions()[2]["cmd"])
+check("retour au défaut", reg["modules"]["xtouch-lv1"] == {} and mod.d["cmd"] == M.definitions()[2]["cmd"])
 
 # 3. page du super bridge : code du super bridge, superbridge.json dans un dossier temporaire
 SB = M.SB_SOURCES
@@ -57,7 +57,7 @@ if os.path.isdir(os.path.join(SB, "sb")):
     dossier = os.path.join(tmp, "sb_copie")
     shutil.copytree(os.path.join(SB, "sb"), os.path.join(dossier, "sb"),
                     ignore=shutil.ignore_patterns("__pycache__"))
-    d = dict([x for x in M.definitions() if x["id"] == "superbridge"][0], cwd=dossier)
+    d = dict([x for x in M.definitions() if x["id"] == "switch"][0], cwd=dossier)
     page = PageSuperBridge(M.Module(d, tmp, print))
     check("sb : lu (défauts)", page.cfg is not None and page.valider() == [])
     on, ip, port, _ = page.ch["dev1"]
@@ -67,14 +67,14 @@ if os.path.isdir(os.path.join(SB, "sb")):
     page.depart.setCurrentIndex(1)
     page.pairs.setText("100.64.0.10, 100.64.0.20")
     page.appliquer(reg)
-    cfg = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))
+    cfg = json.load(open(os.path.join(dossier, "switch.json"), encoding="utf-8"))
     ext = cfg["xtouch"]["devices"][1]
     check("sb : écrit", ext["ip"] == "10.0.0.27" and ext["port"] == 5010 and ext["actif"] is False
           and cfg["mode_depart"] == "lv1" and cfg["verrou"]["pairs"] == ["100.64.0.10", "100.64.0.20"])
     page.fd.setChecked(False)
     page.fd_exe["lumiere"].setText("autre.exe")
     page.appliquer(reg)
-    fd = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))["fenetre_devant"]
+    fd = json.load(open(os.path.join(dossier, "switch.json"), encoding="utf-8"))["fenetre_devant"]
     check("sb : fenêtre devant", fd == {"actif": False, "lv1": "eMotion LV1.exe", "lumiere": "autre.exe"})
     ip.setText("10.0.0.300")
     check("sb : IP refusée", any("10.0.0.300" in e for e in page.valider()))
@@ -83,7 +83,7 @@ if os.path.isdir(os.path.join(SB, "sb")):
         check("sb : USB -> IP / port grisés, IP plus vérifiée", not ip.isEnabled() and not port.isEnabled()
               and page.valider() == [] and "USB" in page.ch["dev1"][3].text())
         page.appliquer(reg)
-        ext = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))["xtouch"]["devices"][1]
+        ext = json.load(open(os.path.join(dossier, "switch.json"), encoding="utf-8"))["xtouch"]["devices"][1]
         check("sb : USB écrit", ext["liaison"] == "usb" and ext["usb_port"] == "" and ext["ip"] == "10.0.0.300")
         page2 = PageSuperBridge(M.Module(d, tmp, print))
         check("sb : USB relu", page2.liaisons[1].currentData() == "usb" and page2.liaisons[0].currentData() == "reseau"
@@ -100,7 +100,7 @@ if os.path.isdir(os.path.join(SB, "sb")):
     pv = PageSuperBridge(M.Module(dict(d, cwd=vieux), tmp, print))
     pv.ch["dev0"][2].setValue(5012)
     pv.appliquer(reg)
-    vd = json.load(open(os.path.join(vieux, "superbridge.json"), encoding="utf-8"))["xtouch"]["devices"]
+    vd = json.load(open(os.path.join(vieux, "switch.json"), encoding="utf-8"))["xtouch"]["devices"]
     check("sb 0.3.x : pas de colonne Connection, pas de clé liaison", '"usb_port": ""}' not in t and not pv.liaisons
           and all("liaison" not in x for x in vd))
 else:
@@ -135,11 +135,13 @@ YAML = ("arena:\n  host: 100.64.0.10          # arena-pc par Tailscale\n  port: 
         "log_level: INFO\n")
 appdata = os.path.join(tmp, "appdata")
 os.makedirs(os.path.join(appdata, "push-xtouch-resolume"))
-cy = os.path.join(appdata, "push-xtouch-resolume", "config.yaml")
-open(cy, "w", encoding="utf-8", newline="").write(YAML)
+vieux_cy = os.path.join(appdata, "push-xtouch-resolume", "config.yaml")     # nom d'avant l'étape 4
+open(vieux_cy, "w", encoding="utf-8", newline="").write(YAML)
 os.environ["APPDATA"] = appdata
-pp = PagePxr(M.Module([d for d in M.definitions() if d["id"] == "pxr"][0], tmp, print))
+pp = PagePxr(M.Module([d for d in M.definitions() if d["id"] == "push-arena"][0], tmp, print))
+cy = os.path.join(appdata, "push-arena", "config.yaml")
 check("pxr : lu", pp.host.currentText() == "100.64.0.10" and pp.port.value() == 8080 and not pp.xtouch.isChecked())
+check("pxr : réglages copiés dans push-arena", open(cy, encoding="utf-8", newline="").read() == YAML)
 pp.host.setEditText("127.0.0.1:8081")
 pp.ecran.setChecked(False)
 pp.appliquer(reg)
@@ -147,8 +149,9 @@ t = open(cy, encoding="utf-8", newline="").read()
 check("pxr : écrit", Y.lire(t, ("arena", "host")) == "127.0.0.1" and Y.lire(t, ("arena", "port")) == 8081
       and Y.lire(t, ("push2", "display")) is False)
 check("pxr : commentaires gardés", "# arena-pc par Tailscale" in t and "# super bridge" in t)
-check("pxr : récentes", json.load(open(os.path.join(appdata, "push-xtouch-resolume", "recent_hosts.json")))[0]
+check("pxr : récentes", json.load(open(os.path.join(appdata, "push-arena", "recent_hosts.json")))[0]
       == "127.0.0.1:8081")
+check("pxr : ancien config.yaml jamais touché", open(vieux_cy, encoding="utf-8", newline="").read() == YAML)
 
 # 5. page XTouch-LV1 : options -> arguments de l'onglet Program
 mx = M.Module(dict(M.defauts_installes(tmp)[2]), tmp, print)
@@ -184,35 +187,35 @@ check("xtouch : retour en local", "--reaper" not in a2 and "--pilote" not in a2 
 # 6. profils : instantané puis rappel (modules actifs, super bridge, Arena)
 if os.path.isdir(os.path.join(SB, "sb")):
     reg2 = config.defaut()                         # le dossier de test passe par les réglages du hub, comme en vrai
-    reg2["modules"] = {"superbridge": {"cwd": dossier}, "xtouch-qlcplus": {"cwd": xq_dossier}}
+    reg2["modules"] = {"switch": {"cwd": dossier}, "xtouch-qlcplus": {"cwd": xq_dossier}}
     g = M.Gestionnaire(M.definitions(reg2), tmp, print)
     p1 = profils.capturer(reg2, g)
-    check("profil : capturé", p1["pxr"]["host"] == "127.0.0.1" and p1["superbridge"]["mode_depart"] == "lv1"
-          and p1["actifs"]["pxr"] is True)
+    check("profil : capturé", p1["push-arena"]["host"] == "127.0.0.1" and p1["switch"]["mode_depart"] == "lv1"
+          and p1["actifs"]["push-arena"] is True)
     p2 = json.loads(json.dumps(p1))
-    p2["actifs"]["pxr"] = False
-    p2["pxr"]["host"] = "100.64.0.10"
-    p2["superbridge"]["mode_depart"] = "lumiere"
+    p2["actifs"]["push-arena"] = False
+    p2["push-arena"]["host"] = "100.64.0.10"
+    p2["switch"]["mode_depart"] = "lumiere"
     changes = profils.appliquer(p2, reg2, g)
     t = open(cy, encoding="utf-8", newline="").read()
-    cfg = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))
+    cfg = json.load(open(os.path.join(dossier, "switch.json"), encoding="utf-8"))
     check("profil : rappelé", Y.lire(t, ("arena", "host")) == "100.64.0.10" and cfg["mode_depart"] == "lumiere"
-          and g.par_id["pxr"].actif is False and reg2["modules"]["pxr"]["actif"] is False)
-    check("profil : changés", changes == ["pxr", "superbridge"])
+          and g.par_id["push-arena"].actif is False and reg2["modules"]["push-arena"]["actif"] is False)
+    check("profil : changés", changes == ["push-arena", "switch"])
     check("profil : rien à refaire", profils.appliquer(p2, reg2, g) == [])
     check("profil : QLC+ capturé", p1["xtouch-qlcplus"]["qlc"]["ip"] == "10.0.0.6")
     # profil d'avant X-Touch – QLC+ : QLC+ dans « superbridge », pas de clé « lumiere »
     p3 = json.loads(json.dumps(p2))
     del p3["xtouch-qlcplus"]
-    p3["superbridge"]["qlc"] = {"ip": "10.0.0.7", "port": 9999}
-    p3["superbridge"].pop("lumiere")
-    p3["superbridge"]["mode_depart"] = "lv1"
+    p3["switch"]["qlc"] = {"ip": "10.0.0.7", "port": 9999}
+    p3["switch"].pop("lumiere")
+    p3["switch"]["mode_depart"] = "lv1"
     changes = profils.appliquer(p3, reg2, g)
     cq = json.load(open(os.path.join(xq_dossier, "xtouch_qlcplus.json"), encoding="utf-8"))
-    cfg = json.load(open(os.path.join(dossier, "superbridge.json"), encoding="utf-8"))
+    cfg = json.load(open(os.path.join(dossier, "switch.json"), encoding="utf-8"))
     check("profil ancien : QLC+ repris", cq["qlc"] == {"ip": "10.0.0.7", "port": 9999} and cfg["mode_depart"] == "lv1"
           and cfg["lumiere"]["port"] == 9311 and "qlc" not in cfg)
-    check("profil ancien : changés", changes == ["superbridge", "xtouch-qlcplus"])
+    check("profil ancien : changés", changes == ["switch", "xtouch-qlcplus"])
 
 # 7. actions (contrat v2) : le libellé part avec l'état, le signal du hub appelle la fonction
 import superhub_client  # noqa: E402

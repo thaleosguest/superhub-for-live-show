@@ -14,7 +14,7 @@ class Fenetre:
     def __init__(self, root, cfg, liste_cartes, on_save):
         self.cfg, self.cartes, self.on_save = copy.deepcopy(cfg), liste_cartes, on_save
         self.w = tk.Toplevel(root)
-        self.w.title("pavjs super bridge - Settings")
+        self.w.title("Switch (X-Touch) - Settings")
         self.w.resizable(False, False)
         self.w.attributes("-topmost", True)
         self.vars = {}

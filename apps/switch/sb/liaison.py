@@ -150,14 +150,14 @@ def lancer_aide(port):
         cmd = [sys.executable, "--usb-aide", str(port)]
     else:
         racine = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        cmd = [sys.executable, "-I", os.path.join(racine, "superbridge.py"), "--usb-aide", str(port)]
+        cmd = [sys.executable, "-I", os.path.join(racine, "switch.py"), "--usb-aide", str(port)]
     return subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 class LiaisonUsb:
     """X-Touch branchées en USB sur ce PC, par le programme d'aide ``sb/usb_aide.py`` (voir pourquoi en tête de ce
-    fichier-là). Le super bridge ne touche jamais au MIDI de Windows lui-même : un appel bloqué ne fige plus le cœur.
+    fichier-là). Switch ne touche jamais au MIDI de Windows lui-même : un appel bloqué ne fige plus le cœur.
 
     Branchement ou débranchement d'une X-Touch (vu par Windows en 2 ms, ``usb_presents``), envoi refusé, aide arrêtée
     ou muette : surfaces « down », aide relancée ``PAUSE`` s plus tard, liste des ports à jour, image complète.

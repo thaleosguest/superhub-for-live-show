@@ -46,10 +46,10 @@ def test_envoi_au_hub():
     r = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     r.bind(("127.0.0.1", 0))
     r.settimeout(2)
-    rp = Rapporteur("pxr", adresse="127.0.0.1:%d" % r.getsockname()[1])
+    rp = Rapporteur("push-arena", adresse="127.0.0.1:%d" % r.getsockname()[1])
     assert rp.envoyer(*hub_state(FakeGateway(Status(arena=True, push_midi=True, push_display=True))))
     msg = json.loads(r.recv(65535))
-    assert msg["id"] == "pxr" and msg["niveau"] == "vert" and msg["details"][0][0] == "Arena"
+    assert msg["id"] == "push-arena" and msg["niveau"] == "vert" and msg["details"][0][0] == "Arena"
 
 
 def test_sans_hub_rien():

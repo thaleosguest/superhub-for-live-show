@@ -1,12 +1,17 @@
-"""Installeur de SuperHub for Live Show : UN exe qui installe le hub et ses modules (compilé par build.py).
+"""Installeur de SuperHub for LV1/QLC+/ARENA : UN exe qui installe le hub et ses modules (compilé par build.py).
 
 - Dossier : %LOCALAPPDATA%\\Programs\\SuperHub (sans droits administrateur pour installer ; SuperHub, lui, demande
-  l'admin à chaque lancement : XTouch-LV1 et Gain Recall en ont besoin).
-- Contenu : SuperHub.exe + modules\\{gain-recall, xtouch-lv1, xtouch-qlcplus, superbridge, pxr}. REAPER LV1 n'est pas inclus : le hub
-  lance celui de Total Control for LV1 s'il est installé.
+  l'admin à chaque lancement : X-Touch – LV1 et Gain Recall en ont besoin).
+- Contenu : SuperHub.exe + modules\\{gain-recall, xtouch-lv1, xtouch-qlcplus, switch, push-arena}. VSC – REAPER (dossier
+  « REAPER LV1 ») n'est pas inclus : le hub lance celui de Total Control for LV1 s'il est installé.
+- Étape 4 (2026-12-10, 0.2.0) : modules renommés (superbridge -> switch, pxr -> push-arena). Mise à jour : réglages de
+  l'ancien modules\\superbridge COPIÉS en modules\\switch\\switch.json ; anciens dossiers laissés tels quels (plus
+  lancés) ; ancien raccourci « SuperHub for Live Show » remplacé par « SuperHub for LV1-QLC+-ARENA » (« / » interdit
+  dans un nom de fichier ; le nom complet est celui de la fenêtre et de Paramètres › Applications).
 - Réglages personnels : jamais écrasés. À la 1re installation, COPIE (les originaux ne bougent pas) des réglages de
   XTouch-LV1 installé par Total Control (calibration des faders, écran, choix de la LV1…) et de
-  C:\\superbridge\\superbridge.json, si on le veut (X-Touch – QLC+ y reprend l'adresse de QLC+ à son 1er lancement).
+  C:\\superbridge\\superbridge.json (copié en modules\\switch\\switch.json), si on le veut (X-Touch – QLC+ y reprend
+  l'adresse de QLC+ à son 1er lancement).
 - REAPER LV1 (0.1.5, panne du 2026-12-02 : pistes et scènes plus synchronisées) : XTouch-LV1 échange ses fichiers avec
   les scripts LV1 de REAPER dans le dossier ``reaper`` À CÔTÉ DE SON EXE. REAPER LV1 a été branché par Total Control
   sur ``Programs\\XTouch-LV1\\reaper`` ; le XTouch-LV1 de SuperHub écrit dans ``modules\\xtouch-lv1\\reaper``. L'installeur
@@ -29,8 +34,11 @@ import subprocess
 import sys
 import threading
 
-APP = "SuperHub for Live Show"
-VERSION = "0.1.12"
+APP = "SuperHub for LV1/QLC+/ARENA"
+RACCOURCI = "SuperHub for LV1-QLC+-ARENA.lnk"     # « / » interdit dans un nom de fichier
+ANCIENS_RACCOURCIS = ("SuperHub for Live Show.lnk",)
+ANCIENS_EXES = {"SuperBridge", "PushXTouchResolume"}    # modules d'avant la 0.2.0 (dossiers laissés)
+VERSION = "0.2.0"
 CLE_DESINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\SuperHubLiveShow"
 CIBLE = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "Programs", "SuperHub")
 DESINSTALLEUR = "Uninstall SuperHub.exe"
@@ -163,7 +171,7 @@ def hub_tourne():
 
 
 def noms_exes(src):
-    """Noms (sans .exe) des programmes de SuperHub : SuperHub, XTouch-LV1, SuperBridge…"""
+    """Noms (sans .exe) des programmes de SuperHub : SuperHub, XTouch-LV1, Switch…"""
     noms = set()
     for _r, _d, fichiers in os.walk(src):
         noms.update(os.path.splitext(f)[0] for f in fichiers if f.lower().endswith(".exe"))
@@ -247,15 +255,15 @@ def installer(cible=CIBLE, bureau=True, copier_xtouch=True, copier_sb=True, jour
     src = contenu()
     if not os.path.isdir(src):
         return "Setup content missing (%s)." % src
-    occ = exes_occupes(cible, noms_exes(src) - {"SuperHub"}) if os.path.isdir(cible) else []
+    occ = exes_occupes(cible, (noms_exes(src) | ANCIENS_EXES) - {"SuperHub"}) if os.path.isdir(cible) else []
     if occ:
         return "These programs from SuperHub are still running: %s.\nStop them in SuperHub, quit it, " \
                "then install again (or end them in the Task Manager)." % ", ".join(occ)
     xt = os.path.join(cible, "modules", "xtouch-lv1")
     lien = systeme and a_rebrancher(REAPER_LV1, os.path.join(xt, "reaper"))
     if lien and reaper_ouvert(REAPER_LV1):
-        return ("REAPER LV1 is open: close it (or Stop all in SuperHub), then install again.\n"
-                "Setup connects REAPER LV1 to SuperHub's XTouch-LV1 (track names and scenes sync).")
+        return ("VSC – REAPER is open: close it (or Stop all in SuperHub), then install again.\n"
+                "Setup connects VSC – REAPER to SuperHub's X-Touch – LV1 (track names and scenes sync).")
     premiere = not os.path.exists(os.path.join(cible, "SuperHub.exe"))
     journal("Installation dans %s…" % cible)
     copier(src, cible, journal)
@@ -269,18 +277,29 @@ def installer(cible=CIBLE, bureau=True, copier_xtouch=True, copier_sb=True, jour
             if os.path.exists(a) and not os.path.exists(b):
                 shutil.copy2(a, b)
                 journal("Réglage XTouch-LV1 copié : %s" % f)
-    sb = os.path.join(cible, "modules", "superbridge", "superbridge.json")
+    sb = os.path.join(cible, "modules", "switch", "switch.json")
+    ancien_sb = os.path.join(cible, "modules", "superbridge", "superbridge.json")      # SuperHub d'avant la 0.2.0
+    os.makedirs(os.path.dirname(sb), exist_ok=True)
+    if not os.path.exists(sb) and os.path.exists(ancien_sb):
+        shutil.copy2(ancien_sb, sb)
+        journal("Réglages du super bridge copiés pour Switch (modules\\switch\\switch.json).")
     if copier_sb and os.path.exists(SB_PERSO) and not os.path.exists(sb):
         shutil.copy2(SB_PERSO, sb)
-        journal("Réglages du super bridge copiés.")
+        journal("Réglages du super bridge copiés pour Switch.")
     if getattr(sys, "frozen", False):
         shutil.copy2(sys.executable, os.path.join(cible, DESINSTALLEUR))
     if systeme:
         menu, desk = dossiers_raccourcis()
         exe = os.path.join(cible, "SuperHub.exe")
-        raccourci(os.path.join(menu, "SuperHub for Live Show.lnk"), exe, cible, APP)
+        for d in (menu, desk):                             # raccourcis d'avant la 0.2.0 (posés par cet installeur)
+            for vieux in ANCIENS_RACCOURCIS:
+                try:
+                    os.remove(os.path.join(d, vieux))
+                except OSError:
+                    pass
+        raccourci(os.path.join(menu, RACCOURCI), exe, cible, APP)
         if bureau:
-            raccourci(os.path.join(desk, "SuperHub for Live Show.lnk"), exe, cible, APP)
+            raccourci(os.path.join(desk, RACCOURCI), exe, cible, APP)
         inscrire_desinstallation(cible)
         rafraichir_icones(journal)
     journal("Terminé%s." % (" (première installation)" if premiere else " (mise à jour)"))
@@ -298,14 +317,15 @@ def desinstaller(cible=None, journal=print):
     tc = os.path.join(XTOUCH_TC, "reaper")                # REAPER LV1 rendu à XTouch-LV1 de Total Control
     if os.path.isdir(tc) and a_rebrancher(REAPER_LV1, tc):
         if reaper_ouvert(REAPER_LV1):
-            return "REAPER LV1 is open: close it first (it is connected to SuperHub's XTouch-LV1)."
+            return "VSC – REAPER is open: close it first (it is connected to SuperHub's X-Touch – LV1)."
         rebrancher_reaper(REAPER_LV1, tc, journal)
     menu, desk = dossiers_raccourcis()
     for d in (menu, desk):
-        try:
-            os.remove(os.path.join(d, "SuperHub for Live Show.lnk"))
-        except OSError:
-            pass
+        for nom in (RACCOURCI,) + ANCIENS_RACCOURCIS:
+            try:
+                os.remove(os.path.join(d, nom))
+            except OSError:
+                pass
     try:
         winreg.DeleteKey(winreg.HKEY_CURRENT_USER, CLE_DESINSTALL)
     except OSError:
@@ -329,24 +349,24 @@ def fenetre(mode):
     if mode == "desinstaller":
         ttk.Label(f, text="Remove SuperHub and its modules from\n%s ?\nModule settings (in AppData) are kept."
                   % os.path.dirname(sys.executable)).grid(sticky="w", pady=8)
-        if messagebox.askyesno("Uninstall", "Remove SuperHub for Live Show?", parent=root):
+        if messagebox.askyesno("Uninstall", "Remove %s?" % APP, parent=root):
             err = desinstaller()
             (messagebox.showerror if err else messagebox.showinfo)("Uninstall", err or "SuperHub removed.",
                                                                    parent=root)
         root.destroy()
         return
-    ttk.Label(f, text="Installs SuperHub and its modules (X32 Gain Recall 3.3.0-a6, XTouch-LV1 0.9.4,\n"
-                      "X-Touch – QLC+ 0.1.0, Super Bridge 0.5.0, Push → Arena 0.2.3) in:\n%s\n\n"
-                      "REAPER LV1 (if installed) is connected to SuperHub's XTouch-LV1\n"
-                      "(track names and scenes sync); close REAPER LV1 before installing." % CIBLE
+    ttk.Label(f, text="Installs SuperHub and its apps (X32 Gain Recall 3.3.0-a6, X-Touch – LV1 0.9.4,\n"
+                      "X-Touch – QLC+ 0.1.0, Switch 0.6.0, Push – Arena 0.2.3) in:\n%s\n\n"
+                      "VSC – REAPER (if installed) is connected to SuperHub's X-Touch – LV1\n"
+                      "(track names and scenes sync); close VSC – REAPER before installing." % CIBLE
               ).grid(sticky="w", pady=(6, 8))
     v_bureau = tk.BooleanVar(value=True)
     v_xt = tk.BooleanVar(value=os.path.isdir(XTOUCH_TC))
     v_sb = tk.BooleanVar(value=os.path.exists(SB_PERSO))
     ttk.Checkbutton(f, text="Desktop shortcut", variable=v_bureau).grid(sticky="w")
-    ttk.Checkbutton(f, text="Copy my XTouch-LV1 settings (fader calibration, screen…) from Total Control",
+    ttk.Checkbutton(f, text="Copy my X-Touch – LV1 settings (fader calibration, screen…) from Total Control",
                     variable=v_xt, state="normal" if os.path.isdir(XTOUCH_TC) else "disabled").grid(sticky="w")
-    ttk.Checkbutton(f, text="Copy my Super Bridge settings (C:\\superbridge\\superbridge.json)", variable=v_sb,
+    ttk.Checkbutton(f, text="Copy my X-Touch settings for Switch (C:\\superbridge\\superbridge.json)", variable=v_sb,
                     state="normal" if os.path.exists(SB_PERSO) else "disabled").grid(sticky="w")
     etat = ttk.Label(f, text="", foreground="#555")
     etat.grid(sticky="w", pady=(10, 0))

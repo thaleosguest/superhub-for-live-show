@@ -68,12 +68,12 @@ check("faux : texte", (mod.rapport() or {}).get("texte") == "Fake module OK")
 mod.arreter()
 check("faux : arrêté, état oublié", mod.etat == M.ARRETE and rec.dernier("faux") is None)
 
-# 3. le vrai super bridge, réglages de test
-SB = os.path.join(M.SB_SOURCES, "superbridge.py")
+# 3. le vrai Switch (ex super bridge), réglages de test
+SB = os.path.join(M.SB_SOURCES, "switch.py")
 if not os.path.exists(SB):
     print("(super bridge absent : partie 3 sautée)")
 elif M.detecte({"detect": {"mutex": "Local\\pavjs_superbridge_coeur"}}):
-    print("(un super bridge tourne déjà sur ce PC : partie 3 sautée, on n'y touche pas)")
+    print("(un Switch / super bridge tourne déjà sur ce PC : partie 3 sautée, on n'y touche pas)")
 else:
     cfg = {"mode_depart": "lumiere",
            "xtouch": {"carte": "auto", "ext_a_gauche": True, "devices": [
@@ -84,7 +84,7 @@ else:
     fcfg = os.path.join(sorties, "superbridge_test.json")
     with open(fcfg, "w", encoding="utf-8") as f:
         json.dump(cfg, f)
-    sb = [x for x in M.definitions() if x["id"] == "superbridge"][0]
+    sb = [x for x in M.definitions() if x["id"] == "switch"][0]
     sb["cmd"] = [sys.executable, "-I", SB, "--config", fcfg, "--sans-icone"]
     mod = M.Module(sb, sorties, journal.append, rec)
     check("sb lancé", mod.demarrer())
@@ -95,8 +95,8 @@ else:
     check("sb orange 0/2", rp.get("niveau") == "orange" and "0/2 surfaces" in rp.get("texte", ""))
     p = mod.proc
     mod.arreter()
-    check("sb arrêt propre", any("Super Bridge : arrêt propre demandé" in l for l in journal)
-          and not any("Super Bridge : arrêt forcé" in l for l in journal))
+    check("sb arrêt propre", any("Switch : arrêt propre demandé" in l for l in journal)
+          and not any("Switch : arrêt forcé" in l for l in journal))
     check("sb code 0", p.returncode == 0 and mod.etat == M.ARRETE)
 
 # 4. Gain Recall sans contrat : le hub lit sa page d'état (/api/state) et la traduit (adaptateur)

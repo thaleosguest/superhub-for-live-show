@@ -1,8 +1,8 @@
 """Application installée : la passerelle tourne en arrière-plan, une icône près de l'horloge montre son état.
 
 Pastille verte = Arena et tous les contrôleurs connectés ; orange = il en manque ; rouge = Arena injoignable.
-Réglages : %APPDATA%\\push-xtouch-resolume\\config.yaml et mapping.yaml (« Redémarrer » les relit).
-Journal : %APPDATA%\\push-xtouch-resolume\\logs\\pxr.log
+Réglages : %APPDATA%\\push-arena\\config.yaml et mapping.yaml (« Redémarrer » les relit).
+Journal : %APPDATA%\\push-arena\\logs\\pxr.log
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from . import __version__
 from .app import Status, run
 from .config import Config, Mapping, load_config, load_mapping
 from .icon import make_icon
-from .paths import APP_ID, APP_NAME, ensure_user_config, log_dir, user_dir
+from .paths import APP_ID, APP_NAME, MUTEX, ensure_user_config, log_dir, user_dir
 from .settings_edit import LOCAL, parse_address, recent_hosts, remember_host, write_arena_address
 from superhub_client import Rapporteur, lance_par_hub  # code commun du dépôt (rendu visible par pxr/__init__)
 
@@ -32,7 +32,7 @@ def single_instance() -> bool:
     global _mutex
     if sys.platform != "win32":
         return True
-    _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, f"Local\\{APP_ID}")
+    _mutex = ctypes.windll.kernel32.CreateMutexW(None, False, MUTEX)
     return ctypes.windll.kernel32.GetLastError() != 183   # ERROR_ALREADY_EXISTS
 
 
@@ -194,7 +194,7 @@ def main() -> int:
     log.info("%s %s — réglages %s", APP_NAME, __version__, user_dir())
     gw = Gateway()
     gw.start(cfg, mapping)
-    hub = Rapporteur("pxr").demarrer(lambda: hub_state(gw))      # lancé par SuperHub : état envoyé chaque seconde
+    hub = Rapporteur("push-arena").demarrer(lambda: hub_state(gw))      # lancé par SuperHub : état envoyé chaque seconde
     if hub.actif:
         log.info("lancé par SuperHub : état envoyé à %s:%d", *hub.cible)
     if lance_par_hub():                     # une seule icône près de l'horloge : celle du hub (0.2.3)

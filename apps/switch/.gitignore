@@ -1,4 +1,6 @@
 # Réglages propres à chaque PC (IP, carte réseau) et journaux
+switch.json
+switch.json.tmp
 superbridge.json
 superbridge.json.tmp
 journaux/

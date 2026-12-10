@@ -1,4 +1,6 @@
-"""Réglages : ``superbridge.json`` à côté de ``superbridge.py`` (un par PC, hors Git ; absent = valeurs par défaut).
+"""Réglages : ``switch.json`` à côté de ``switch.py`` (un par PC, hors Git ; absent = valeurs par défaut).
+Étape 4 (2026-12-10) : ``switch.json`` absent et ``superbridge.json`` (ancien nom) à côté : lu à sa place (copie
+faite par ``enregistrer`` à la 1re écriture ; l'ancien fichier n'est jamais modifié ni supprimé).
 
 « carte » = nom Windows de la carte réseau (ex. « Tailscale », « Ethernet ») ou « auto » (route de Windows).
 0.4.0 : par surface, « liaison » = « reseau » (RTP-MIDI, ip / port) ou « usb » (branchée sur ce PC ; « usb_port » = bout du
@@ -11,7 +13,8 @@ import ipaddress
 import json
 import os
 
-FICHIER = "superbridge.json"
+FICHIER = "switch.json"
+ANCIEN = "superbridge.json"
 
 DEFAUT = {
     "mode_depart": "lumiere",
@@ -42,8 +45,18 @@ def _fusion(base, ajout):
     return base
 
 
+def source(chemin):
+    """Le fichier à lire : ``chemin``, ou l'ancien superbridge.json à côté si ``chemin`` (switch.json) n'existe pas."""
+    if not os.path.exists(chemin) and os.path.basename(chemin).lower() == FICHIER:
+        ancien = os.path.join(os.path.dirname(chemin), ANCIEN)
+        if os.path.exists(ancien):
+            return ancien
+    return chemin
+
+
 def charger(chemin):
     cfg = copy.deepcopy(DEFAUT)
+    chemin = source(chemin)
     try:
         with open(chemin, "r", encoding="utf-8-sig") as f:
             _fusion(cfg, json.load(f))

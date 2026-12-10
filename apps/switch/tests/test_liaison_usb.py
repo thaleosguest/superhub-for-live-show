@@ -219,7 +219,7 @@ core.arreter()
 li.fermer()
 check("tout fermé à l'arrêt", attendre(core, lambda: not w.ouverts and not w.entrees, 2))
 
-# -- vrai programme d'aide (superbridge.py --usb-aide), MIDI simulé dans l'aide ---------------------------------
+# -- vrai programme d'aide (switch.py --usb-aide), MIDI simulé dans l'aide ---------------------------------
 journal = []
 lv = rapide(L.LiaisonUsb([{"kind": "main", "name": "X-TOUCH"}, {"kind": "ext", "name": "X-TOUCH-EXT"}],
                          log=journal.append, presents=lambda: None, faux=True))

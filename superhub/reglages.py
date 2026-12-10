@@ -4,8 +4,8 @@
   dépendance (super bridge : ``sb/config.py``, ``sb/cartes.py`` chargés depuis son dossier) → mêmes valeurs par
   défaut, mêmes contrôles que sa propre fenêtre.
 - Onglet « Program » : exe, arguments, dossier de lancement → remplacements dans ``superhub.json``.
-- Apps X-Touch (XTouch-LV1, X-Touch – QLC+) : onglet « X-Touch » en plus, le même pour les deux = réglages de Switch
-  (superbridge.json : surfaces, réseau / USB, côté de l'Extender…) ; Switch redémarré s'ils changent et qu'il tourne.
+- Apps X-Touch (X-Touch – LV1, X-Touch – QLC+) : onglet « X-Touch » en plus, le même pour les deux = réglages de Switch
+  (switch.json, repris de superbridge.json : surfaces, réseau / USB, côté de l'Extender…) ; Switch redémarré s'ils changent et qu'il tourne.
 Textes d'écran en anglais (choix de Joseph), code en français.
 """
 import copy
@@ -109,7 +109,7 @@ class PageProgramme(QWidget):
             self.mod.d["exe"] = M._x(defaut["exe"])
 
 
-# ── onglet « X-Touch » des apps X-Touch : réglages de Switch (superbridge.json) ──────────────────────────────────
+# ── onglet « X-Touch » des apps X-Touch : réglages de Switch (switch.json) ───────────────────────────────────────
 class PageSuperBridge(QWidget):
     titre = "X-Touch"
     AUTO_TXT = "Automatic (Windows route)"
@@ -195,7 +195,7 @@ class PageSuperBridge(QWidget):
 
         g2 = QGroupBox("X-Touch apps (relay: PC and port where each app waits for the X-Touch)")
         f2 = QGridLayout(g2)
-        for row, (cle, texte) in enumerate((("lv1", "XTouch-LV1 (PC of the LV1)"),
+        for row, (cle, texte) in enumerate((("lv1", "X-Touch – LV1 (PC of the LV1)"),
                                             ("lumiere", "X-Touch – QLC+"))):
             ip = QLineEdit(str(self.cfg[cle]["ip"]))
             port = QSpinBox()
@@ -240,7 +240,7 @@ class PageSuperBridge(QWidget):
     def _fichier(cmd, dossier):
         if "--config" in cmd and cmd.index("--config") + 1 < len(cmd):
             return cmd[cmd.index("--config") + 1]
-        return os.path.join(dossier, "superbridge.json")
+        return os.path.join(dossier, "switch.json")
 
     def _routes(self):
         bind = self.K["ip_de"](self.carte.currentData(), self.cartes)
@@ -306,6 +306,8 @@ class PageQlc(QWidget):
         try:
             self.C = runpy.run_path(os.path.join(dossier, "xq", "config.py"))
             ancien = os.path.join(os.path.dirname(dossier), "superbridge", "superbridge.json")
+            if not os.path.exists(ancien):                 # étape 4 : switch.json, copie de superbridge.json
+                ancien = os.path.join(os.path.dirname(dossier), "switch", "switch.json")
             self.cfg = self.C["charger"](self.chemin, ancien)
         except (OSError, ValueError, KeyError) as e:
             self.cfg = None
@@ -354,16 +356,16 @@ class PageQlc(QWidget):
                 self.cfg = cfg
 
 
-# ── page de pxr (%APPDATA%\push-xtouch-resolume\config.yaml, commentaires gardés) ────────────────────────────────
+# ── page de Push – Arena (%APPDATA%\push-arena\config.yaml, commentaires gardés) ────────────────────────────────
 class PagePxr(QWidget):
-    titre = "Push → Arena"
+    titre = "Push – Arena"
     CHAMPS = {"host": ("arena", "host"), "port": ("arena", "port"), "push": ("push2", "enabled"),
               "ecran": ("push2", "display"), "xtouch": ("mcu", 0, "enabled"), "log": ("log_level",)}
 
     def __init__(self, mod):
         super().__init__()
         self.mod = mod
-        self.dossier = os.path.join(os.environ.get("APPDATA", ""), "push-xtouch-resolume")
+        self.dossier = M.dossier_push_arena()
         self.chemin = os.path.join(self.dossier, "config.yaml")
         v = QVBoxLayout(self)
         try:
@@ -371,7 +373,7 @@ class PagePxr(QWidget):
                 self.texte = f.read()
         except OSError as e:
             self.texte = None
-            v.addWidget(QLabel("pxr settings can't be read (start pxr once):\n%s" % e))
+            v.addWidget(QLabel("Push – Arena settings can't be read (start Push – Arena once):\n%s" % e))
             return
         from . import yamlligne as Y
         self.Y = Y
@@ -407,12 +409,12 @@ class PagePxr(QWidget):
         self.push.setChecked(bool(val["push"]))
         self.ecran = QCheckBox("Push 2 display (clip names, thumbnails)")
         self.ecran.setChecked(bool(val["ecran"]))
-        self.xtouch = QCheckBox("X-Touch in pxr")
+        self.xtouch = QCheckBox("X-Touch in Push – Arena")
         self.xtouch.setChecked(bool(val["xtouch"]))
-        self.xtouch.setToolTip("Keep it off while the Super Bridge uses the X-Touch on this PC")
+        self.xtouch.setToolTip("Keep it off while Switch uses the X-Touch on this PC")
         for w in (self.push, self.ecran, self.xtouch):
             f2.addWidget(w)
-        note = QLabel("X-Touch: keep it off when the Super Bridge drives the X-Touch (one owner per surface).")
+        note = QLabel("X-Touch: keep it off when Switch drives the X-Touch (one owner per surface).")
         note.setObjectName("role")
         note.setWordWrap(True)
         f2.addWidget(note)
@@ -469,7 +471,7 @@ class PagePxr(QWidget):
 
     def valider(self):
         if self.texte is None:
-            return ["pxr settings can't be read"]
+            return ["Push – Arena settings can't be read"]
         h, _ = self._hote()
         import re
         return [] if re.fullmatch(r"[A-Za-z0-9.\-_]+", h or "") else ["Arena address: « %s »" % h]
@@ -491,7 +493,7 @@ class PagePxr(QWidget):
             with open(self.chemin, "w", encoding="utf-8", newline="") as f:
                 f.write(t)
             self.texte = t
-        try:                                               # adresses récentes partagées avec le menu de pxr
+        try:                                               # adresses récentes partagées avec le menu de Push – Arena
             import json
             adr = h if p == 8080 else "%s:%d" % (h, p)
             liste = [adr] + [x for x in self._recents() if x != adr]
@@ -506,12 +508,12 @@ class PageXTouch(QWidget):
     """XTouch-LV1 n'a pas de fichier de réglages pour ces choix : ce sont ses options de ligne de commande (0.9.x).
     La page les construit et les montre dans l'onglet Program (seul à écrire superhub.json) ; options inconnues
     gardées telles quelles."""
-    titre = "XTouch-LV1"
+    titre = "X-Touch – LV1"
     DRAPEAUX = ("--clic-lv1", "--attendre", "--sans-usb", "--sans-recherche", "--ext-droite", "--lecture-seule",
                 "--sans-gain-recall", "--sans-reaper-lv1")
     VALEURS = ("--rtpmidi", "--mixer", "--x32", "--host", "--port", "--reaper", "--pilote", "--dossier-reaper")
-    REAPER_OSC = (8000, 9000)          # ports OSC de REAPER LV1 : il reçoit sur 8000, renvoie vers 9000 (Total Control)
-    MODES = (("relay", "Through the Super Bridge on this PC (relay, port 9310) — recommended with the Super Bridge"),
+    REAPER_OSC = (8000, 9000)          # ports OSC de VSC – REAPER : il reçoit sur 8000, renvoie vers 9000 (Total Control)
+    MODES = (("relay", "Through Switch on this PC (relay, port 9310) — recommended"),
              ("ethernet", "Its own X-Touch over Ethernet (RTP-MIDI, xtouch_rtpmidi.json / search)"),
              ("usb", "X-Touch over USB"))
 
@@ -566,16 +568,16 @@ class PageXTouch(QWidget):
         self.gr_url = QLineEdit(x32 if self.gr.isChecked() else "http://127.0.0.1:8032")
         f3.addWidget(self.gr, 0, 0)
         f3.addWidget(self.gr_url, 0, 1)
-        self.hub_lance = QCheckBox("SuperHub starts Gain Recall and REAPER LV1 (XTouch-LV1 doesn't)")
+        self.hub_lance = QCheckBox("SuperHub starts Gain Recall and VSC – REAPER (X-Touch – LV1 doesn't)")
         self.hub_lance.setChecked("--sans-gain-recall" in d and "--sans-reaper-lv1" in d)
         f3.addWidget(self.hub_lance, 1, 0, 1, 2)
         v.addWidget(g3)
 
         # REAPER LV1 sur un autre PC (demande de Joseph du 2026-12-09) : XTouch-LV1 0.9.x --reaper / --pilote /
         # --dossier-reaper. Sur l'autre PC : SuperHub avec REAPER LV1 seul, son dossier de scripts partagé.
-        g4 = QGroupBox("REAPER LV1")
+        g4 = QGroupBox("VSC – REAPER")
         f4 = QGridLayout(g4)
-        self.reaper_loin = QCheckBox("REAPER LV1 runs on another PC")
+        self.reaper_loin = QCheckBox("VSC – REAPER runs on another PC")
         f4.addWidget(self.reaper_loin, 0, 0, 1, 2)
         cible = self.valeurs.get("--reaper", "")
         hote = cible.split(":")[0] if cible and cible.lower() not in ("aucun", "none", "off") else ""
@@ -598,16 +600,16 @@ class PageXTouch(QWidget):
         self.connexion = QLabel("")
         self.connexion.setWordWrap(True)
         f4.addWidget(self.connexion, 4, 1)
-        aide = QLabel("On the REAPER PC first: SuperHub > REAPER LV1 > Settings > Set up (with this PC's address). "
+        aide = QLabel("On the REAPER PC first: SuperHub > VSC – REAPER > Settings > Set up (with this PC's address). "
                       "Here, Connect fills the shared folder, opens UDP 9000 to the REAPER PC only, and lets Windows "
-                      "ask for that PC's account (tick « Remember my credentials »). Disable the REAPER LV1 card "
+                      "ask for that PC's account (tick « Remember my credentials »). Disable the VSC – REAPER card "
                       "on this PC.")
         aide.setWordWrap(True)
         aide.setObjectName("role")
         f4.addWidget(aide, 5, 0, 1, 2)
         v.addWidget(g4)
         self._reaper_vis()
-        note = QLabel("These are XTouch-LV1 0.9.x start options; they are shown in the Program tab.")
+        note = QLabel("These are X-Touch – LV1 start options; they are shown in the Program tab.")
         note.setObjectName("role")
         v.addWidget(note)
         v.addStretch(1)
@@ -709,7 +711,7 @@ class PageXTouch(QWidget):
             if self.dossier_reaper.text().strip():
                 a += ["--dossier-reaper", self.dossier_reaper.text().strip()]
             if "--sans-reaper-lv1" not in a:
-                a.append("--sans-reaper-lv1")              # jamais de REAPER LV1 local à lancer
+                a.append("--sans-reaper-lv1")              # jamais de VSC – REAPER local à lancer
         else:
             cible = self.valeurs.get("--reaper", "")       # REAPER local réglé à la main (ex. « aucun ») : gardé
             hote = cible.split(":")[0]
@@ -777,7 +779,7 @@ class PageGainRecall(QWidget):
 class PageReaper(QWidget):
     """« Set up » / « Remove » (superhub/reaper_partage.py) : partage du seul dossier d'échange, pare-feu limité au PC
     de la LV1, renvoi OSC de REAPER. Agit tout de suite (SuperHub est administrateur) ; « Save » garde les adresses."""
-    titre = "REAPER LV1"
+    titre = "VSC – REAPER"
 
     def __init__(self, mod):
         super().__init__()
@@ -815,7 +817,7 @@ class PageReaper(QWidget):
         self.etat.setTextInteractionFlags(Qt.TextSelectableByMouse)   # texte sélectionnable
         f.addWidget(self.etat, 4, 0, 1, 2)
         v.addWidget(g)
-        g2 = QGroupBox("To enter on the LV1 PC (SuperHub > XTouch-LV1 > REAPER LV1)")
+        g2 = QGroupBox("To enter on the LV1 PC (SuperHub > X-Touch – LV1 > VSC – REAPER)")
         f2 = QFormLayout(g2)
         mes = RP.mes_adresses()
         for k, val in (("REAPER PC address", " or ".join(mes) or "?"),
@@ -854,7 +856,7 @@ class PageReaper(QWidget):
 
     def _reaper_ouvert(self):
         if self.mod.en_marche():
-            QMessageBox.warning(self, "REAPER LV1", "Close REAPER first: it rewrites its settings when it quits.")
+            QMessageBox.warning(self, "VSC – REAPER", "Close REAPER first: it rewrites its settings when it quits.")
             return True
         return False
 
@@ -862,23 +864,23 @@ class PageReaper(QWidget):
         try:
             ips = self.RP.adresses(self.ips.text())
         except ValueError as ex:
-            QMessageBox.warning(self, "REAPER LV1", "Not an IPv4 address: %s" % ex)
+            QMessageBox.warning(self, "VSC – REAPER", "Not an IPv4 address: %s" % ex)
             return
         if not ips:
-            QMessageBox.warning(self, "REAPER LV1", "Enter the address of the LV1 PC.")
+            QMessageBox.warning(self, "VSC – REAPER", "Enter the address of the LV1 PC.")
             return
         if self._reaper_ouvert():
             return
         try:
             self._montrer(self.RP.mettre_en_place(ips))
         except (RuntimeError, OSError) as ex:
-            QMessageBox.critical(self, "REAPER LV1", str(ex))
+            QMessageBox.critical(self, "VSC – REAPER", str(ex))
             self._montrer()
 
     def _retirer(self):
         if self._reaper_ouvert():
             return
-        if QMessageBox.question(self, "REAPER LV1", "Remove the share and the firewall rules, and send REAPER's OSC "
+        if QMessageBox.question(self, "VSC – REAPER", "Remove the share and the firewall rules, and send REAPER's OSC "
                                 "replies back to this PC?") != QMessageBox.Yes:
             return
         self._montrer(self.RP.retirer())
@@ -894,7 +896,7 @@ class PageReaper(QWidget):
         reglages["reaper_lv1_pc"] = self.ips.text().strip()
 
 
-PAGES = {"xtouch-qlcplus": PageQlc, "pxr": PagePxr, "xtouch": PageXTouch, "gainrecall": PageGainRecall,
+PAGES = {"xtouch-qlcplus": PageQlc, "push-arena": PagePxr, "xtouch-lv1": PageXTouch, "gainrecall": PageGainRecall,
          "reaper": PageReaper}
 
 

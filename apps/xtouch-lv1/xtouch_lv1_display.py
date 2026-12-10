@@ -826,11 +826,11 @@ def patch_hint(msg, device):
                       ("ne correspond pas", "Grid doesn't match %s: select its tile" % (device or "the driver")),
                       ("vignette", "Select the %s tile" % (device or "driver")),
                       ("page patch", "Stay on the Patch page"),
-                      ("administrateur", "Run XTouch-LV1 as administrator"),
+                      ("administrateur", "Run X-Touch – LV1 as administrator"),
                       ("plein écran", "LV1 must be full screen (1920x1080)")):
         if key in m:
             return hint
-    return "See the XTouch-LV1 log"
+    return "See the X-Touch – LV1 log"
 
 
 def patch_alert(tab, bad, apps, device, now):
@@ -1441,8 +1441,8 @@ def quit_all(gr_url, reaper_exe=None):
 
 def quit_all_label(gr_url, reaper_exe):
     """Libellé de « Tout quitter » : ce qui sera fermé ; None (entrée masquée) s'il n'y a que XTouch-LV1."""
-    extra = [x for x, on in (("X/M32 Gain Recall", gr_url), ("REAPER LV1", reaper_exe)) if on]
-    return "Tout quitter (XTouch-LV1 + %s)" % " + ".join(extra) if extra else None
+    extra = [x for x, on in (("X/M32 Gain Recall", gr_url), ("VSC – REAPER", reaper_exe)) if on]
+    return "Tout quitter (X-Touch – LV1 + %s)" % " + ".join(extra) if extra else None
 
 
 LV1_SLOTS = 4      # LV1 listées au plus dans le menu de l'icône (0.8.1)
@@ -1537,7 +1537,7 @@ def start_tray(gr_url=None, reaper_exe=None, finder=None, get_link=None, get_rtp
             checked[lab] = lambda n=n: is_checked(n)
         lv1_items.append(None)
     return tray.TrayIcon(
-        "XTouch-LV1 v%s" % VERSION,
+        "X-Touch – LV1 v%s" % VERSION,
         [(lambda: ("Mise à jour %s disponible..." % UPDATE["version"]) if UPDATE["version"] else None,
           lambda: open_path(UPDATE["url"] or RELEASES_PAGE)),
          ("Mode d'emploi", lambda: open_path(os.path.join(HERE, "MODE_EMPLOI.html"))),
@@ -1546,7 +1546,7 @@ def start_tray(gr_url=None, reaper_exe=None, finder=None, get_link=None, get_rtp
          ("Chercher les X-Touch sur le réseau" if search else None,
           lambda: threading.Thread(target=search, daemon=True).start()),
          None] + lv1_items + [
-         ("Quitter XTouch-LV1", STOP.set),
+         ("Quitter X-Touch – LV1", STOP.set),
          (lambda: quit_all_label(gr_url, reaper_exe),
           lambda: threading.Thread(target=quit_all, args=(gr_url, reaper_exe), daemon=True).start())],
         checked=checked, icon_path=os.path.join(HERE, "assets", "icon.ico"),
@@ -1676,8 +1676,8 @@ class App:
         redirect_output_to_log()
         # SuperHub for Live Show (0.9.2) : arrêt propre sur son ordre (= « Quitter », écrans remis à zéro) et, lancé par
         # le hub, état envoyé chaque seconde (superhub_client.py, copie du dépôt superhub). Lancé seul : rien ne change.
-        superhub_client.ecouter_arret("xtouch", STOP.set)
-        self.hub_rapport = superhub_client.Rapporteur("xtouch").demarrer(self.hub_etat)
+        superhub_client.ecouter_arret("xtouch-lv1", STOP.set)
+        self.hub_rapport = superhub_client.Rapporteur("xtouch-lv1").demarrer(self.hub_etat)
         gr_url = None if a.x32.lower() in ("aucun", "none", "off") else a.x32
         reaper_exe = None if a.sans_reaper_lv1 else reaper_lv1_exe()
         self.link = None
@@ -2359,9 +2359,9 @@ class App:
         devices = search_xtouch(skip={d["ip"] for d in keep}, keep=keep)
         note = self.tray_icon.notify if self.tray_icon else (lambda t, m: print("  %s : %s" % (t, m)))
         if not devices:
-            note("XTouch-LV1", "No new X-Touch found on the network")
+            note("X-Touch – LV1", "No new X-Touch found on the network")
             return
-        note("XTouch-LV1", "X-Touch found: %s. Restarting..." % ", ".join("%s %s" % (d["name"], d["ip"]) for d in devices))
+        note("X-Touch – LV1", "X-Touch found: %s. Restarting..." % ", ".join("%s %s" % (d["name"], d["ip"]) for d in devices))
         restart_self()
 
     def stop_rtp(self):

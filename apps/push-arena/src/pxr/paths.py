@@ -1,8 +1,11 @@
 """Emplacements de l'application installée.
 
-- Programme : dossier de l'exe (installé dans %LOCALAPPDATA%\\Programs\\push-xtouch-resolume), avec `defaults/`
-  (config.yaml et mapping.yaml d'origine).
-- Réglages et journaux de l'utilisateur : %APPDATA%\\push-xtouch-resolume (gardés lors des mises à jour).
+- Programme : dossier de l'exe (dans SuperHub : modules\\push-arena), avec `defaults/` (config.yaml et
+  mapping.yaml d'origine).
+- Réglages et journaux de l'utilisateur : %APPDATA%\\push-arena (gardés lors des mises à jour).
+- Renommée « Push – Arena » le 2026-12-10 (ex push-xtouch-resolume / pxr) : au 1er lancement, config.yaml et
+  mapping.yaml de l'ancien dossier %APPDATA%\\push-xtouch-resolume sont COPIÉS (l'ancien ne bouge pas). Le verrou
+  garde l'ancien nom : une ancienne passerelle lancée à côté est vue (une seule sur le Push 2).
 """
 from __future__ import annotations
 
@@ -11,8 +14,10 @@ import shutil
 import sys
 from pathlib import Path
 
-APP_ID = "push-xtouch-resolume"
-APP_NAME = "Push X-Touch Resolume"
+APP_ID = "push-arena"
+APP_NAME = "Push – Arena"
+ANCIEN_ID = "push-xtouch-resolume"
+MUTEX = "Local\\push-xtouch-resolume"
 CONFIG_FILES = ("config.yaml", "mapping.yaml")
 
 
@@ -41,12 +46,14 @@ def log_dir() -> Path:
 
 
 def ensure_user_config() -> list[str]:
-    """Copie config.yaml / mapping.yaml d'origine dans le dossier de l'utilisateur s'ils n'y sont pas encore.
+    """Copie config.yaml / mapping.yaml dans le dossier de l'utilisateur s'ils n'y sont pas encore : ceux de
+    l'ancien dossier (push-xtouch-resolume) s'ils existent, sinon ceux d'origine.
     Renvoie la liste des fichiers créés (jamais d'écrasement)."""
     created = []
+    ancien = Path(os.environ.get("APPDATA") or str(Path.home())) / ANCIEN_ID
     for name in CONFIG_FILES:
         dst = user_dir() / name
-        src = defaults_dir() / name
+        src = ancien / name if (ancien / name).exists() else defaults_dir() / name
         if not dst.exists() and src.exists():
             shutil.copy2(src, dst)
             created.append(name)

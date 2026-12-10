@@ -97,5 +97,27 @@ with tempfile.TemporaryDirectory() as tmp:
     check("REAPER sans scripts LV1 : rien", not I.a_rebrancher(vide, hub) and I.rebrancher_reaper(vide, hub) == 0)
     check("vrais dossiers jamais touchés", (I.REAPER_LV1, I.XTOUCH_TC) == vrais and tmp not in I.REAPER_LV1)
 
+    # 0.2.0 (étape 4) : mise à jour d'un SuperHub d'avant -> réglages du super bridge installé COPIÉS pour Switch
+    src = os.path.join(tmp, "paquet")
+    ecrire(os.path.join(src, "SuperHub.exe"), "")
+    ecrire(os.path.join(src, "modules", "switch", "Switch.exe"), "")
+    cible = os.path.join(tmp, "installe")
+    ecrire(os.path.join(cible, "SuperHub.exe"), "")
+    ancien = os.path.join(cible, "modules", "superbridge", "superbridge.json")
+    ecrire(ancien, '{"mode_depart": "lv1"}')
+    perso = os.path.join(tmp, "perso_superbridge.json")
+    ecrire(perso, '{"mode_depart": "lumiere"}')
+    sauve = (I.contenu, I.hub_tourne, I.SB_PERSO)
+    I.contenu, I.hub_tourne, I.SB_PERSO = (lambda: src), (lambda: False), perso
+    try:
+        r = I.installer(cible, bureau=False, copier_xtouch=False, copier_sb=True, journal=lambda *_: None,
+                        systeme=False)
+    finally:
+        I.contenu, I.hub_tourne, I.SB_PERSO = sauve
+    sw = os.path.join(cible, "modules", "switch", "switch.json")
+    check("0.2.0 : installé", r is None and os.path.exists(os.path.join(cible, "modules", "switch", "Switch.exe")))
+    check("0.2.0 : réglages installés repris pour Switch", lire(sw) == '{"mode_depart": "lv1"}')
+    check("0.2.0 : ancien fichier gardé", lire(ancien) == '{"mode_depart": "lv1"}')
+
 print("OK" if ok else "ÉCHEC")
 sys.exit(0 if ok else 1)

@@ -126,15 +126,15 @@ m = M.Module(d, sorties, journal.append)
 check("exe absent", not m.demarrer() and m.etat == M.ERREUR and m.detail)
 
 # 8. définitions : variables d'environnement développées, remplacements de superhub.json
-defs = M.definitions({"modules": {"xtouch": {"actif": False, "cmd": ["x.exe", "--attendre"]}}})
-x = next(d for d in defs if d["id"] == "xtouch")
+defs = M.definitions({"modules": {"xtouch-lv1": {"actif": False, "cmd": ["x.exe", "--attendre"]}}})
+x = next(d for d in defs if d["id"] == "xtouch-lv1")
 check("remplacement", x["cmd"] == ["x.exe", "--attendre"] and x["actif"] is False)
 check("%LOCALAPPDATA% développé", "%" not in defs[0]["cmd"][0] and defs[0]["cmd"][0].endswith("XM32_Gain_Recall_LV1.exe"))
-check("ordre de démarrage", [d["id"] for d in defs] == ["gainrecall", "reaper", "xtouch", "xtouch-qlcplus",
-                                                       "superbridge", "pxr"])
+check("ordre de démarrage", [d["id"] for d in defs] == ["gainrecall", "reaper", "xtouch-lv1", "xtouch-qlcplus",
+                                                       "switch", "push-arena"])
 check("Switch : sans carte, prête la X-Touch aux deux apps",
-      [d["id"] for d in defs if d.get("cache")] == ["superbridge"]
-      and [d["id"] for d in defs if d.get("switch") == "superbridge"] == ["xtouch", "xtouch-qlcplus"])
+      [d["id"] for d in defs if d.get("cache")] == ["switch"]
+      and [d["id"] for d in defs if d.get("switch") == "switch"] == ["xtouch-lv1", "xtouch-qlcplus"])
 
 # 9. fermeture « comme la croix » (REAPER LV1) : WM_CLOSE à la fenêtre ; sans « forcer », jamais d'arrêt forcé
 FENETRE = ("import tkinter as tk, sys\n"
@@ -177,14 +177,27 @@ demo = {x["id"]: x for x in M.definitions_demo(sys.executable, ICI)}
 check("démo : aucune vraie application", all(not x.get("compagnon") for x in demo.values()))
 par_id = {x["id"]: x for x in M.definitions()}
 check("compagnons par défaut", par_id["xtouch-qlcplus"]["compagnon"]["args"][0] == "-w"
-      and par_id["pxr"]["compagnon"]["actif"] is False and "compagnon" not in par_id["superbridge"])
+      and par_id["push-arena"]["compagnon"]["actif"] is False and "compagnon" not in par_id["switch"])
 
 # 10. SuperHub installé : modules dans <racine>\modules\…, XTouch-LV1 en relais
 inst = {d["id"]: d for d in M.defauts_installes(r"C:\SH")}
-check("installé : xtouch", inst["xtouch"]["cmd"][0] == r"C:\SH\modules\xtouch-lv1\XTouch-LV1.exe"
-      and "--sans-usb" in inst["xtouch"]["cmd"] and inst["xtouch"]["exe"] == inst["xtouch"]["cmd"][0])
-check("installé : super bridge exe", inst["superbridge"]["cmd"] == [r"C:\SH\modules\superbridge\SuperBridge.exe"]
-      and inst["superbridge"]["journal"] == [r"C:\SH\modules\superbridge\journaux\*.txt"])
+check("installé : xtouch", inst["xtouch-lv1"]["cmd"][0] == r"C:\SH\modules\xtouch-lv1\XTouch-LV1.exe"
+      and "--sans-usb" in inst["xtouch-lv1"]["cmd"] and inst["xtouch-lv1"]["exe"] == inst["xtouch-lv1"]["cmd"][0])
+check("installé : Switch exe", inst["switch"]["cmd"] == [r"C:\SH\modules\switch\Switch.exe"]
+      and inst["switch"]["journal"] == [r"C:\SH\modules\switch\journaux\*.txt"])
+check("installé : Push – Arena exe", inst["push-arena"]["cmd"] == [r"C:\SH\modules\push-arena\Push-Arena.exe"])
+# étape 4 : superhub.json et profils d'avant (anciens ids, anciens dossiers de modules installés)
+vieux = {"modules": {"superbridge": {"cwd": r"C:\SH\modules\superbridge"}, "pxr": {"actif": False},
+                     "xtouch": {"cmd": [r"C:\SH\modules\xtouch-lv1\XTouch-LV1.exe", "--reaper", "x"]}},
+         "profils": {"Studio": {"actifs": {"pxr": False, "xtouch": True}, "modules": {"superbridge": {}},
+                                "superbridge": {"mode_depart": "lv1"}, "pxr": {"host": "h"}}}}
+check("migration : changé", M.migrer(vieux))
+check("migration : modules", vieux["modules"] == {"switch": {"cwd": r"C:\SH\modules\switch"},
+      "push-arena": {"actif": False}, "xtouch-lv1": {"cmd": [r"C:\SH\modules\xtouch-lv1\XTouch-LV1.exe", "--reaper", "x"]}})
+pv = vieux["profils"]["Studio"]
+check("migration : profil", pv["actifs"] == {"push-arena": False, "xtouch-lv1": True} and pv["modules"] == {"switch": {}}
+      and pv["switch"] == {"mode_depart": "lv1"} and pv["push-arena"] == {"host": "h"})
+check("migration : une fois", not M.migrer(vieux))
 check("installé : X-Touch – QLC+ exe",
       inst["xtouch-qlcplus"]["cmd"] == [r"C:\SH\modules\xtouch-qlcplus\XTouch-QLCplus.exe"]
       and inst["xtouch-qlcplus"]["cwd"] == r"C:\SH\modules\xtouch-qlcplus")

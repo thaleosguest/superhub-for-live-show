@@ -1,4 +1,4 @@
-"""push-xtouch-resolume : passerelle Resolume Arena <-> Ableton Push 2 / Behringer X-Touch (MCU)."""
+"""Push – Arena (ex push-xtouch-resolume) : passerelle Resolume Arena <-> Ableton Push 2 / Behringer X-Touch (MCU)."""
 import os as _os
 import sys as _sys
 

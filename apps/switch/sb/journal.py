@@ -1,4 +1,4 @@
-"""Journal : console + fichier ``journaux/superbridge_<date>_<heure>.txt`` (un par lancement)."""
+"""Journal : console + fichier ``journaux/switch_<date>_<heure>.txt`` (un par lancement)."""
 import os
 import sys
 import threading
@@ -18,7 +18,7 @@ def ouvrir(dossier):
     global _file
     try:
         os.makedirs(dossier, exist_ok=True)
-        _file = open(os.path.join(dossier, time.strftime("superbridge_%Y%m%d_%H%M%S.txt")), "a",
+        _file = open(os.path.join(dossier, time.strftime("switch_%Y%m%d_%H%M%S.txt")), "a",
                      encoding="utf-8", buffering=1)
     except OSError as e:
         print("Journal impossible : %s" % e)
