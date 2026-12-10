@@ -21,7 +21,7 @@ from .config import Config, Mapping, load_config, load_mapping
 from .icon import make_icon
 from .paths import APP_ID, APP_NAME, ensure_user_config, log_dir, user_dir
 from .settings_edit import LOCAL, parse_address, recent_hosts, remember_host, write_arena_address
-from .superhub_client import Rapporteur, lance_par_hub
+from superhub_client import Rapporteur, lance_par_hub  # code commun du dépôt (rendu visible par pxr/__init__)
 
 log = logging.getLogger("pxr.tray")
 _mutex = None

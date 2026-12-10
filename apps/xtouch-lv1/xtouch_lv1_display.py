@@ -39,6 +39,7 @@ import threading
 import time
 import queue
 
+import _commun  # noqa: F401  (code commun du dépôt : rtpmidi, netmidi, winmidi, tray, superhub_client)
 import lv1_probe as L
 import osc
 import xtouch_probe as X

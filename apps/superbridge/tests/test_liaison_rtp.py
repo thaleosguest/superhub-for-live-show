@@ -11,8 +11,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
+import sb  # noqa: E402,F401  (rend visible le code commun)
 from fake_rtpmidi import FakeDevice  # noqa: E402
-from xtlv1 import rtpmidi  # noqa: E402
+import rtpmidi  # noqa: E402
 from sb.coeur import Coeur, Unit  # noqa: E402
 from sb.liaison import LiaisonRtp  # noqa: E402
 from sb.mode_lumiere import ModeLumiere  # noqa: E402

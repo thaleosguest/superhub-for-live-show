@@ -24,6 +24,7 @@ import sys
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(ICI, "build")
+COMMUN = os.path.join(ICI, "commun")          # code partagé par le hub et les apps (rtpmidi, netmidi, tray…)
 OUT = os.path.join(BUILD, "out")
 DIST = os.path.join(ICI, "dist")
 sys.path.insert(0, ICI)
@@ -71,14 +72,14 @@ def git_etat(dossier):
 
 def hub(ico):
     pyinstaller(["--noconsole", "--uac-admin", "--name", "SuperHub", "--icon", ico, "--distpath", OUT,
-                 "--paths", ICI, "--hidden-import", "superhub_client",
+                 "--paths", ICI, "--paths", COMMUN, "--hidden-import", "superhub_client",
                  "--hidden-import", "superhub.reglages", "--hidden-import", "superhub.profils",
                  os.path.join(ICI, "hub.py")], ICI)
 
 
 def superbridge(src):
-    pyinstaller(["--noconsole", "--name", "SuperBridge", "--distpath", OUT, "--paths", src,
-                 "--hidden-import", "sb.reglages", "--hidden-import", "xtlv1.tray",
+    pyinstaller(["--noconsole", "--name", "SuperBridge", "--distpath", OUT, "--paths", src, "--paths", COMMUN,
+                 "--hidden-import", "sb.reglages", "--hidden-import", "tray", "--hidden-import", "winmidi",
                  os.path.join(src, "superbridge.py")], src)
     sb = os.path.join(OUT, "SuperBridge", "sb")            # lus par la page de réglages du hub (même code)
     os.makedirs(sb, exist_ok=True)
@@ -88,7 +89,7 @@ def superbridge(src):
 
 def xtouch(src):
     pyinstaller(["--noconsole", "--uac-admin", "--icon", os.path.join(src, "assets", "icon.ico"),
-                 "--name", "XTouch-LV1", "--distpath", OUT, "--paths", src,
+                 "--name", "XTouch-LV1", "--distpath", OUT, "--paths", src, "--paths", COMMUN,
                  "--hidden-import", "xtouch_overlay_qt", "--hidden-import", "lv1_finder", "--hidden-import", "netmidi",
                  "--hidden-import", "rtpmidi", "--hidden-import", "xtouch_discover", "--hidden-import", "superhub_client",
                  os.path.join(src, "xtouch_lv1_display.py")], src)
@@ -112,7 +113,8 @@ def gainrecall(src):
                  "--add-data", "%s;touchosc\\template" % os.path.join(src, "touchosc", "template"),
                  "--hidden-import", "PySide6.QtWidgets",
                  "--hidden-import", "PySide6.QtSvg", "--icon", os.path.join(src, "assets", "icon.ico"),
-                 "--name", "XM32_Gain_Recall_LV1", "--distpath", os.path.join(OUT, "gain-recall"), "--paths", src,
+                 "--name", "XM32_Gain_Recall_LV1", "--distpath", os.path.join(OUT, "gain-recall"), "--paths", src, "--paths", COMMUN,
+                 "--hidden-import", "tray",
                  os.path.join(src, "x32_gain_recall.py")], src)
     for f in ("MODE_EMPLOI.md",):
         if os.path.exists(os.path.join(src, f)):

@@ -16,8 +16,8 @@ import time
 
 ICI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ICI)
+from superhub import modules as M  # noqa: E402  (rend aussi visible le code commun du dépôt)
 import superhub_client  # noqa: E402
-from superhub import modules as M  # noqa: E402
 from superhub.recepteur import Recepteur  # noqa: E402
 
 ok, pourquoi = True, []

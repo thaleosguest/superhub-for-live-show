@@ -53,6 +53,7 @@ check("absent : le pont s'arrête quand même, vite", D.STOP.is_set() and time.t
 D.STOP.clear()
 
 # 3) entrée du menu
+import _commun  # noqa: F401  (code commun du dépôt)
 import tray
 menus = []
 

@@ -83,7 +83,7 @@ def principal(port, midi_out=None, midi_in=None):
         midi_out = midi_out or Faux(events)
         midi_in = midi_in or (lambda q: midi_out)
     elif midi_out is None:
-        from xtlv1 import winmidi
+        import winmidi
         midi_out, midi_in = winmidi.WinMidiOut(), midi_in or winmidi.WinMidiIn
     inp = midi_in(events)
     verrou = threading.Lock()

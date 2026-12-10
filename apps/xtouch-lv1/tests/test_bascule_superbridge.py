@@ -5,6 +5,7 @@
 """
 import json, socket, sys, time
 sys.path.insert(0, sys.argv[1] if len(sys.argv) > 1 else ".")
+import _commun  # noqa: F401  (code commun du dépôt)
 import netmidi
 import xtouch_lv1_display as D
 

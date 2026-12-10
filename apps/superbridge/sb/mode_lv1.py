@@ -1,6 +1,6 @@
 """Mode LV1 : la surface est prêtée à XTouch-LV1 (inchangé) par son relais réseau ``netmidi`` (TCP 9310).
 
-Le cœur se présente comme un relais ``netmidi.Relay`` (le vrai, recopié tel quel dans ``xtlv1/``) dont les « ports
+Le cœur se présente comme un relais ``netmidi.Relay`` (le vrai, code commun avec XTouch-LV1) dont les « ports
 MIDI » sont les images de ce mode : XTouch-LV1 croit parler à une X-Touch + Extender branchées sur un autre PC.
 
 - XTouch-LV1 doit tourner sur le PC de la LV1 avec ``--attendre --sans-usb --sans-recherche --rtpmidi aucun``
@@ -14,7 +14,7 @@ import socket
 import threading
 import time
 
-from xtlv1 import netmidi
+import netmidi                                    # code commun (dossier commun\ du dépôt)
 
 from .coeur import Mode
 

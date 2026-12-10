@@ -29,6 +29,7 @@ import subprocess
 import sys
 import time
 
+import _commun  # noqa: F401  (code commun du dépôt, depuis les sources)
 import rtpmidi
 
 BEHRINGER_OUI = ("00:15:64",)        # Behringer (Music Tribe) : les deux X-Touch de Joseph (10/11/2026)

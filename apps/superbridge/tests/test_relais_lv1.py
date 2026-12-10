@@ -14,7 +14,8 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from xtlv1 import netmidi  # noqa: E402
+import sb  # noqa: E402,F401  (rend visible le code commun)
+import netmidi  # noqa: E402
 from sb import coeur  # noqa: E402
 from sb.coeur import Coeur, Unit  # noqa: E402
 from sb.liaison import LiaisonFausse  # noqa: E402

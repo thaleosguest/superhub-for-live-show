@@ -13,6 +13,7 @@ import tempfile
 import time
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(0, os.path.join(sys.argv[1], "tests"))
+import _commun  # noqa: E402,F401  (code commun du dépôt)
 import rtpmidi
 import xtouch_discover as XD
 import xtouch_lv1_display as D

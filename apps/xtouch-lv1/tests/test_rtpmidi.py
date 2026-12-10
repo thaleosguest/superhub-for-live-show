@@ -18,6 +18,7 @@ import time
 
 sys.path.insert(0, sys.argv[1])
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _commun  # noqa: E402,F401  (code commun du dépôt)
 import rtpmidi as R                   # noqa: E402
 from fake_rtpmidi import FakeDevice   # noqa: E402
 import xtouch_probe as X              # noqa: E402

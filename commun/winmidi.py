@@ -1,7 +1,9 @@
-# Copie de thaleosguest/xtouch-lv1, commit ed1c69941249cd65fb53da32137dd7225ce75692 (2026-12-02) : WinMidiIn de surface/midi.py et WinMidiOut de
-# xtouch_probe.py, sans modification. Seul ajout, en fin de fichier : WinMidiIn.close (fermer une seule entrée,
-# pour une X-Touch débranchée). Pour mettre à jour : recopier les deux classes et changer ce commit.
-"""MIDI de Windows (winmm) : entrées en file d'attente (unité, status, d1, d2, instant), sorties courtes et SysEx."""
+"""MIDI de Windows (winmm) : entrées en file d'attente (unité, status, d1, d2, instant), sorties courtes et SysEx.
+
+Code commun : WinMidiIn (venu de surface/midi.py de XTouch-LV1) et WinMidiOut (venu de xtouch_probe.py), utilisés
+par XTouch-LV1 et le super bridge. Ajout du super bridge, en fin de fichier : WinMidiIn.close (fermer une seule
+entrée, pour une X-Touch débranchée).
+"""
 import time
 
 

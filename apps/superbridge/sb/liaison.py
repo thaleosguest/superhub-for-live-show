@@ -1,5 +1,5 @@
-"""Liaison du cœur avec les X-Touch : en RTP-MIDI (``xtlv1/rtpmidi.py`` de XTouch-LV1, recopié tel quel) ou, depuis
-la 0.4.0, en USB (``xtlv1/winmidi.py``, MIDI de Windows recopié de XTouch-LV1) ; une liaison par surface au choix.
+"""Liaison du cœur avec les X-Touch : en RTP-MIDI (``rtpmidi.py``, code commun avec XTouch-LV1) ou, depuis
+la 0.4.0, en USB (``winmidi.py``, MIDI de Windows, code commun avec XTouch-LV1) ; une liaison par surface au choix.
 
 Ajout : le choix de la carte réseau. ``RtpHubCarte`` reprend ``RtpHub._open`` en liant les sockets UDP à l'adresse
 de la carte choisie au lieu de toutes les cartes. Utile quand deux chemins mènent à la même adresse (au studio,
@@ -12,8 +12,8 @@ import socket
 import threading
 import time
 
+import rtpmidi                                    # code commun (dossier commun\ du dépôt)
 from sb import usb_aide
-from xtlv1 import rtpmidi
 
 RESEAU, USB = "reseau", "usb"
 

@@ -24,6 +24,7 @@ Sources du protocole : "UNOFFICIAL X32/M32 OSC REMOTE PROTOCOL" (P.-G. Maillot),
   - /xremote a renouveler avant 10 s pour recevoir les changements faits sur la console
 """
 import argparse
+import _commun  # noqa: F401  (code commun du dépôt, depuis les sources : tray)
 import x32_i18n
 import hmac
 import json

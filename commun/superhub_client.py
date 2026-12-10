@@ -1,7 +1,7 @@
 """Contrat « mode hub » de SuperHub for Live Show, côté module — un seul fichier, bibliothèque standard seulement.
 
-À COPIER tel quel dans chaque module (super bridge, XTouch-LV1, Gain Recall, pxr) ; la référence est dans le dépôt
-superhub (`superhub_client.py`). Ne rien y mettre de propre à un module.
+Un seul exemplaire, dans le dossier ``commun`` du dépôt, partagé par le hub et les apps (super bridge, XTouch-LV1,
+pxr ; Gain Recall passe par un adaptateur côté hub). Ne rien y mettre de propre à une app.
 
 1. Arrêt propre : ``ecouter_arret(id, fonction)`` crée l'événement Windows ``Local\\superhub-<id>-quit`` et appelle
    ``fonction()`` (depuis un fil à part) quand le hub le signale. Le module s'arrête alors comme par son « Quit ».

@@ -50,6 +50,7 @@ def main() -> int:
     out = WORK / "out"
     pyinstaller(["--noconsole", "--name", APP, "--icon", str(icon), "--distpath", str(out),
                  "--paths", str(ROOT / "src"),
+                 "--paths", str(ROOT.parent.parent / "commun"),     # code commun du dépôt SuperHub
                  "--collect-data", "pxr",
                  "--collect-all", "libusb_package",
                  "--hidden-import", "mido.backends.rtmidi",

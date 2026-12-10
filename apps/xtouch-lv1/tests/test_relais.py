@@ -11,6 +11,7 @@ import threading
 import time
 
 sys.path.insert(0, sys.argv[1])
+import _commun  # noqa: E402,F401  (code commun du dépôt)
 import netmidi as N                   # noqa: E402
 import xtouch_probe as X              # noqa: E402
 from surface.midi import SafeMidi     # noqa: E402

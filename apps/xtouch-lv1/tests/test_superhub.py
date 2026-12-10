@@ -7,6 +7,7 @@
 """
 import ctypes, json, socket, sys, time
 sys.path.insert(0, sys.argv[1])
+import _commun  # noqa: F401  (code commun du dépôt)
 import superhub_client
 import xtouch_lv1_display as D
 

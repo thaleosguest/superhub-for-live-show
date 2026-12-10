@@ -3,7 +3,8 @@ import json
 import socket
 
 from pxr.app import Status
-from pxr.superhub_client import Rapporteur
+import pxr  # noqa: F401  (rend visible le code commun du dépôt)
+from superhub_client import Rapporteur
 from pxr.tray import hub_state
 
 

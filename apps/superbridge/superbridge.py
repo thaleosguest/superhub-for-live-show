@@ -2,7 +2,7 @@
 
 Plan, choix et résultats : PLAN.md. Lancement : lancer_superbridge.cmd (ou py -I superbridge.py).
 Icône près de l'horloge : réglages, mode, état, quitter. Réglages dans superbridge.json (un par PC).
-Lancé par SuperHub (variable SUPERHUB_ETAT) : état envoyé au hub, arrêt propre sur son ordre (sb/superhub_client.py).
+Lancé par SuperHub (variable SUPERHUB_ETAT) : état envoyé au hub, arrêt propre sur son ordre (superhub_client.py, code commun).
 
   py -I superbridge.py [--config fichier.json] [--sans-icone] [--seconds N] [--attendre-verrou]
 """
@@ -19,7 +19,8 @@ sys.path.insert(0, HERE)
 if getattr(sys, "frozen", False):                  # exe compilé (SuperHub) : réglages et journaux à côté de l'exe
     HERE = os.path.dirname(sys.executable)
 
-from sb import cartes, config, superhub_client, verrou  # noqa: E402
+from sb import cartes, config, verrou  # noqa: E402
+import superhub_client  # noqa: E402  (code commun, rendu visible par sb)
 from sb.coeur import Coeur, Unit  # noqa: E402
 from sb.journal import log, ouvrir  # noqa: E402
 from sb import liaison as L  # noqa: E402
@@ -127,7 +128,7 @@ class App:
         if self.annonce:
             self.annonce.stop()
 
-    # -- SuperHub (contrat « mode hub » : sb/superhub_client.py) ----------------------------------------------
+    # -- SuperHub (contrat « mode hub » : superhub_client.py) ----------------------------------------------
     def _etat_hub(self):
         """(niveau, texte, détails) envoyés chaque seconde au hub quand il nous a lancés."""
         if not self.core:
@@ -160,7 +161,7 @@ class App:
         return label
 
     def _menu(self):
-        from xtlv1.tray import TrayIcon
+        from tray import TrayIcon
         lv1 = lambda: ("Mode: LV1 (SHIFT + DISPLAY)" if self.core else None)          # noqa: E731
         lum = lambda: ("Mode: Lights (SHIFT + DISPLAY)" if self.core else None)       # noqa: E731
         resync = lambda: ("Resync X-Touch (SHIFT + SMPTE/BEATS)" if self.core else None)  # noqa: E731
