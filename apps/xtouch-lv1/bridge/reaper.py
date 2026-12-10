@@ -203,6 +203,7 @@ class AppControl:
 XT_REAPER_KEYS = {NOTE_WRITE: "arm", NOTE_READ_OFF: "mon", NOTE_TRIM: "sync"}
 XT_NAMES = {"arm": "ARM ALL", "mon": "MONITOR", "sync": "SYNC"}
 XT_ANSWER_WAIT = 3.0          # s : sans réponse de REAPER, on le dit
+ALERT_EVERY = 20.0            # s : R2, alerte d'enregistrement redite tant qu'elle dure
 
 
 class ReaperKeys:
@@ -214,6 +215,7 @@ class ReaperKeys:
 
     def __init__(self, state, scenes, say):
         self.state, self.scenes, self.say = state, scenes, say
+        self.alert, self.alert_t = None, 0.0     # R2 : (niveau, texte) de l'alerte d'enregistrement en cours
         self.pending = {}                 # commande -> heure d'envoi (en attente de réponse)
 
     def on_midi(self, unit, status, d1, d2, t, entries, surface):
@@ -243,6 +245,7 @@ class ReaperKeys:
         now = time.monotonic() if now is None else now
         if self.scenes is None:
             return
+        self._health(now)
         import queue
         while True:
             try:
@@ -256,6 +259,21 @@ class ReaperKeys:
                 del self.pending[cmd]
                 JOURNAL.mark("XT %s : pas de réponse de REAPER" % XT_NAMES[cmd])
                 self.say("%s: no answer from REAPER (lv1_scenes not running?)" % XT_NAMES[cmd])
+
+    def _health(self, now):
+        """R2 sécurité d'enregistrement : disque presque plein, pilote audio perdu -> bandeau des écrans et overlay,
+        redit toutes les ALERT_EVERY s tant que ça dure ; « OK » quand c'est fini. SuperHub le lit dans self.alert."""
+        al = self.scenes.health()
+        if al and (al != self.alert or now - self.alert_t >= ALERT_EVERY):
+            if al != self.alert:
+                JOURNAL.mark("REAPER alerte %s : %s" % al)
+            self.alert, self.alert_t = al, now
+            self.say(al[1])
+        elif not al and self.alert:
+            JOURNAL.mark("REAPER alerte terminée (%s)" % self.alert[1])
+            self.alert = None
+            if self.scenes.reaper_fresh():           # REAPER muet (arrêté) : pas de « OK » trompeur
+                self.say("REAPER RECORDING: OK again")
 
     def leds(self, now=None):
         now = time.monotonic() if now is None else now

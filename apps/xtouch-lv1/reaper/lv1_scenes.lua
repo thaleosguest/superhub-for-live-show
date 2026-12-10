@@ -193,6 +193,7 @@ end
 local XT_CMD_FILE, RS_FILE = EX .. "xtouch_cmd.txt", EX .. "reaper_state.txt"
 local xt_last, xt_t, rs_text, rs_t = nil, 0, nil, 0
 local rs_n, rs_msg = os.time() * 1000, ""
+local health, health_t = "", -10        -- R2 : santé de l'enregistrement, relue toutes les 2 s
 
 local function follow_xtouch()
   local now = reaper.time_precise()
@@ -208,8 +209,9 @@ local function follow_xtouch()
   elseif not seq and xt_last == nil then
     xt_last = ""                                           -- pas encore de fichier : toute commande sera nouvelle
   end
+  if now - health_t >= 2 then health, health_t = C.health(), now end
   local text = string.format("arm\t%d\nmon\t%d\nmsg\t%d\t%s\n", C.all_on("I_RECARM") and 1 or 0,
-                             C.all_on("I_RECMON") and 1 or 0, rs_n, rs_msg)
+                             C.all_on("I_RECMON") and 1 or 0, rs_n, rs_msg) .. health
   if text ~= rs_text or now - rs_t >= 2 then
     local f = io.open(RS_FILE, "w")
     if f then

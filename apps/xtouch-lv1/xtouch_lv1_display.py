@@ -73,7 +73,7 @@ from bridge.lv1_watch import FollowsView, LV1Clicker, LayerModeWatcher, ViewFoll
 from bridge.buttons import layer_leds, view_leds, ButtonControl
 from bridge.reaper import TransportControl, ACT_REAPER_SAVE_AS, AppControl, ReaperKeys
 
-VERSION = "0.9.6"
+VERSION = "0.9.7"
 # Dossier des fichiers de Joseph (réglages, courbe, journaux, reaper/) : à côté de l'exe une fois compilé (build.py)
 HERE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 COLOR_FILE = os.path.join(HERE, "xtouch_couleurs.json")
@@ -2280,6 +2280,10 @@ class App:
         if self.reaper:
             details.append(("REAPER", "answering" if self.reaper.alive() else "not answering"))
         n = sum(1 for w in voulues if w in present)
+        al = getattr(getattr(self, "reaper_keys", None), "alert", None)     # R2 : alerte d'enregistrement REAPER
+        if al:
+            details.append(("REAPER recording", al[1]))
+            return al[0], al[1], details
         if not lv1:
             return "orange", "Waiting for the LV1 · %d/%d surfaces" % (n, len(voulues)), details
         return ("vert" if n == len(voulues) else "orange"), "LV1 connected · %d/%d surfaces" % (n, len(voulues)), details

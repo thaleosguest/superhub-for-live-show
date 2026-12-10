@@ -315,4 +315,32 @@ function M.xtouch_command(cmd, ab, tracks_text)
   return nil
 end
 
+-- ── R2 sécurité d'enregistrement (2026-12-10) ───────────────────────────────────────────────────────────────────
+-- Lignes ajoutées à reaper_state.txt pour X-Touch – LV1 (qui juge et alerte) :
+--   « disk\tMo libres\tcanaux armés\tfréquence » (dossier d'enregistrement du projet ; -1 = inconnu),
+--   « rec\t0|1 » (enregistrement en cours), « audio\t1|0\tnom du pilote » (pilote audio ouvert ou perdu).
+function M.health()
+  local free = -1
+  if reaper.GetFreeDiskSpaceForRecordPath then
+    free = math.floor(reaper.GetFreeDiskSpaceForRecordPath(0, 0) or -1)
+  end
+  local ch = 0
+  for i = 0, reaper.CountTracks(0) - 1 do
+    local tr = reaper.GetTrack(0, i)
+    if reaper.GetMediaTrackInfo_Value(tr, "I_RECARM") >= 1 then
+      local inp = math.floor(reaper.GetMediaTrackInfo_Value(tr, "I_RECINPUT"))
+      if inp >= 0 and inp < 4096 then ch = ch + ((inp & 1024) ~= 0 and 2 or 1) end
+    end
+  end
+  local ok, sr = reaper.GetAudioDeviceInfo("SRATE", "")
+  sr = tonumber(ok and sr or "") or 48000
+  local running = 1
+  if reaper.Audio_IsRunning then running = reaper.Audio_IsRunning() end
+  local _, dev = reaper.GetAudioDeviceInfo("IDENT_IN", "")
+  dev = (dev or ""):gsub("[\t\r\n]", " ")
+  local rec = (reaper.GetPlayState() & 4 == 4) and 1 or 0
+  return string.format("disk\t%d\t%d\t%d\nrec\t%d\naudio\t%d\t%s\n", free, ch, math.floor(sr), rec,
+                       running ~= 0 and 1 or 0, dev)
+end
+
 return M

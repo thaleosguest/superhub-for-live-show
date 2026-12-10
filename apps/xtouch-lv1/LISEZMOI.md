@@ -409,6 +409,19 @@ vignettes d'appareils. Bouton **REALIGN** (ou **ENTER** de la X-Touch) : le pont
 vérifie que sa grille correspond à la base, puis refait la diagonale (clics à la suite, 2e passe si besoin). La LV1 doit être en plein écran 1920x1080, sur n'importe quel écran. En ligne de commande (PowerShell administrateur) :
 `py lv1_patch.py lire`, `py lv1_patch.py diagonale` (voir), `py lv1_patch.py diagonale --go` (faire).
 
+## Sécurité d'enregistrement REAPER (0.9.7)
+
+Le script `lv1_scenes.lua` de REAPER donne toutes les 2 s la place libre du dossier d'enregistrement, les canaux
+armés et l'état du pilote audio. X-Touch – LV1 alerte sur les écrans de la X-Touch, sur l'overlay et sur la carte
+SuperHub (redit toutes les 20 s tant que ça dure, « REAPER RECORDING: OK again » à la fin) :
+
+- **REAPER DISK: 20 min left** : moins de 30 min d'enregistrement avec les pistes armées (orange), moins de 10 min
+  (rouge). Calcul en WAV 24 bits à la fréquence du pilote ;
+- **REAPER DISK: 3.0 GB free** : rien d'armé et moins de 5 Go libres (orange) ;
+- **REAPER AUDIO: device lost** : REAPER a perdu son pilote audio (pilote SoundGrid coupé, par exemple), en rouge.
+
+REAPER doit être relancé une fois après la mise à jour pour charger le nouveau `lv1_scenes.lua`.
+
 ## DISPLAY et SAVE
 
 - **DISPLAY** : met Reaper au premier plan (si la LV1 est devant), sinon la LV1. LED allumée = Reaper devant.

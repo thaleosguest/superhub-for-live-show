@@ -37,6 +37,38 @@ XT_CMD_FILE, RS_FILE = "xtouch_cmd.txt", "reaper_state.txt"   # touches WRITE / 
 XT_COMMANDS = ("arm", "mon", "sync")
 RS_MAX_AGE = 6.0                          # s : reaper_state.txt inchangé depuis plus longtemps = REAPER arrêté
 
+# R2 sécurité d'enregistrement (2026-12-10) : seuils des alertes
+DISK_WARN_MIN, DISK_CRIT_MIN = 30, 10     # minutes d'enregistrement restantes (pistes armées) : orange / rouge
+DISK_WARN_GB = 5                          # rien d'armé : orange sous 5 Go libres
+REC_BYTES = 3                             # octets par échantillon (WAV 24 bits, réglage habituel de REAPER)
+
+
+def recording_health(rs):
+    """Lignes « disk », « rec », « audio » de reaper_state.txt -> (niveau, texte) ou None si tout va bien.
+    niveau = "rouge" | "orange" (ceux de SuperHub) ; texte en anglais « TÊTE: détail » (bandeau des écrans)."""
+    if not rs:
+        return None
+    audio = rs.get("audio", "1").split("\t")
+    if audio[0] == "0":
+        name = audio[1].strip() if len(audio) > 1 else ""
+        return "rouge", "REAPER AUDIO: device lost%s" % (" (%s)" % name if name else "")
+    d = rs.get("disk", "").split("\t")
+    try:
+        free_mb, ch, sr = int(d[0]), int(d[1]), int(d[2])
+    except (IndexError, ValueError):
+        return None
+    if free_mb < 0:
+        return None
+    gb = free_mb / 1024.0
+    if ch > 0 and sr > 0:
+        mins = free_mb * 1048576.0 / (ch * sr * REC_BYTES) / 60.0
+        if mins < DISK_WARN_MIN:
+            return ("rouge" if mins < DISK_CRIT_MIN else "orange",
+                    "REAPER DISK: %d min left (%.1f GB, %d ch)" % (int(mins), gb, ch))
+    elif gb < DISK_WARN_GB:
+        return "orange", "REAPER DISK: %.1f GB free" % gb
+    return None
+
 
 class SceneBridge:
     def __init__(self, folder=None, journal=None, poll=0.1):
@@ -56,6 +88,7 @@ class SceneBridge:
         self.messages = queue.Queue()        # réponses de REAPER aux touches WRITE / READ / TRIM
         self.reaper_arm = self.reaper_mon = False
         self._rs_text, self._rs_seen = None, None
+        self.rs = None                       # dernier reaper_state.txt complet (R2 : santé de l'enregistrement)
         self._xt_seq = int(time.time() * 1000)
         threading.Thread(target=self._watch, daemon=True).start()
 
@@ -82,6 +115,10 @@ class SceneBridge:
         REAPER peut être sur un autre PC)."""
         now = time.monotonic() if now is None else now
         return self._rs_seen is not None and now - self._rs_seen <= RS_MAX_AGE
+
+    def health(self):
+        """R2 : (niveau, texte) d'alerte de l'enregistrement REAPER, ou None (tout va bien, ou REAPER muet)."""
+        return recording_health(self.rs) if self.reaper_fresh() else None
 
     def _read_rs(self):
         """reaper_state.txt -> (dict, texte), ou (None, None) s'il manque ou n'est pas complet (« t » en dernier)."""
@@ -197,6 +234,7 @@ class SceneBridge:
                 if text != self._rs_text:        # REAPER le réécrit toutes les 2 s : il tourne
                     self._rs_text, self._rs_seen = text, time.monotonic()
                 self.reaper_arm, self.reaper_mon = rs["arm"] == "1", rs["mon"] == "1"
+                self.rs = rs
                 n, _, msg = rs.get("msg", "").partition("\t")
                 if n and n != last_msg:
                     last_msg = n
