@@ -160,6 +160,7 @@ end
 
 -- Virtual soundcheck : suit A / B (voir en tête). b_done = passage en B déjà traité pour cet épisode B.
 local state_t, b_done = 0, false
+local show_name = ""                   -- R4 : session ouverte dans la LV1 (lv1_state.txt), pour le nom du projet
 local lv1_sel = nil                    -- R3 : dernière sélection LV1 lue (nil au départ : simple référence)
 
 local function follow_state()
@@ -169,6 +170,7 @@ local function follow_state()
   local prev = ab
   local st = C.lv1_state(EX)
   ab = st.ab
+  if st.show ~= "" then show_name = st.show end
   if st.sel ~= nil and st.sel ~= lv1_sel then           -- R3 : sélection changée sur la LV1 / la X-Touch
     if lv1_sel ~= nil and st.sel >= 0 then C.select_input(st.sel) end
     lv1_sel = st.sel
@@ -228,9 +230,66 @@ local function follow_xtouch()
   end
 end
 
+-- R4 session automatique (2026-12-10) : projet nommé à l'armement, régions de scène à l'arrêt d'un enregistrement.
+local auto_t, auto_done = 0, {}        -- projets déjà traités (réussi ou non : un seul essai par projet)
+local was_rec, rec_t0, rec_t1 = false, 0, 0
+
+local function auto_project()
+  local now = reaper.time_precise()
+  if now - auto_t < 0.5 then return end
+  auto_t = now
+  if reaper.GetPlayState() & 4 == 4 then return end
+  local proj, untitled = C.untitled()
+  if not untitled or auto_done[tostring(proj)] or not C.any_armed() then return end
+  auto_done[tostring(proj)] = true
+  if not reaper.Main_SaveProjectEx then
+    rs_n, rs_msg = rs_n + 1, "PROJECT: not saved (REAPER too old: save it yourself)"
+    return
+  end
+  local path, name = C.show_project_path(show_name)
+  reaper.RecursiveCreateDirectory(path:match("^(.*)\\"), 0)
+  reaper.Main_SaveProjectEx(0, path, 0)
+  -- Main_SaveProjectEx écrit une COPIE (le projet ouvert reste « untitled », essai de Joseph du 2026-12-10) : on rouvre
+  -- aussitôt ce fichier à la place (même contenu, rien à perdre : « noprompt: » sans question) -> « Save As ».
+  local f = io.open(path, "r")
+  if f then
+    f:close()
+    reaper.Main_openProject("noprompt:" .. path)
+  end
+  local _, still = C.untitled()
+  rs_n, rs_msg = rs_n + 1, still and "PROJECT: could not save " .. name or ("PROJECT: saved as " .. name)
+end
+
+local function follow_recording()
+  local rec = reaper.GetPlayState() & 4 == 4
+  if rec then
+    if not was_rec then rec_t0 = reaper.GetPlayPosition() end
+    rec_t1 = reaper.GetPlayPosition()
+  elseif was_rec and rec_t1 > rec_t0 then
+    local regions = C.scene_regions(scene_markers(), rec_t0, rec_t1)
+    if #regions > 0 then
+      reaper.Undo_BeginBlock()
+      local i, old = 0, {}
+      while true do                    -- anciennes régions de scène sur cette portion : remplacées
+        local ok, isrgn, pos, rend, _, idx, color = reaper.EnumProjectMarkers3(0, i)
+        if ok == 0 then break end
+        if isrgn and color == SCENE_COLOR and pos < rec_t1 and rend > rec_t0 then old[#old + 1] = idx end
+        i = i + 1
+      end
+      for _, idx in ipairs(old) do reaper.DeleteProjectMarker(0, idx, true) end
+      for _, r in ipairs(regions) do reaper.AddProjectMarker2(0, true, r.pos, r.rend, r.name, -1, SCENE_COLOR) end
+      reaper.Undo_EndBlock("LV1 : régions de scène", -1)
+      rs_n, rs_msg = rs_n + 1, string.format("REGIONS: %d scene%s", #regions, #regions > 1 and "s" or "")
+    end
+  end
+  was_rec = rec
+end
+
 local function loop()
   follow_state()
   follow_xtouch()
+  auto_project()
+  follow_recording()
   local seq, _, name = read_in()
   if seq and seq ~= last_seq then
     if last_seq ~= nil then on_lv1_scene(name) end         -- au premier tour : simple référence

@@ -433,6 +433,16 @@ REAPER doit être relancé une fois après la mise à jour pour charger le nouve
 - Seules les entrées ont une piste REAPER : un groupe, un aux ou une piste REAPER qui n'est pas de la LV1 ne change
   rien de l'autre côté. Il faut relancer REAPER une fois après la mise à jour (nouveau `lv1_scenes.lua`).
 
+## Session REAPER automatique (0.9.9)
+
+- **Projet nommé à l'armement** : projet REAPER jamais enregistré + une piste armée (WRITE ou à la main) -> il est
+  enregistré sous `Documents\REAPER Shows\AAAA-MM-JJ HHMM <session LV1>\<même nom>.rpp`, et les prises vont dans
+  ce dossier. Écran : « PROJECT: saved as … ». Le nom de la session est lu dans le titre de la fenêtre de la LV1.
+  Jamais pendant un enregistrement, jamais un projet qui a déjà un fichier.
+- **Régions de scène** : à l'arrêt d'un enregistrement, une région verte par scène rappelée pendant la prise (du
+  marqueur à la scène suivante, la dernière jusqu'à la fin). Écran : « REGIONS: 3 scenes ». Les anciennes régions de
+  scène de cette portion sont remplacées, les autres régions ne sont pas touchées.
+
 ## DISPLAY et SAVE
 
 - **DISPLAY** : met Reaper au premier plan (si la LV1 est devant), sinon la LV1. LED allumée = Reaper devant.

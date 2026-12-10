@@ -3,10 +3,11 @@
 
     py build.py                      # tout
     py build.py --sans-pusharena     # garder Push – Arena déjà compilé (build\\out\\push-arena)…  (idem --sans-<module>)
+    py build.py --sans-hub … --sans-installeur   # un module seul, pour l'essayer sans réinstaller SuperHub
 
 Sources des modules : dans ce dépôt, apps\\<app> (chemins modifiables) :
   --switch      apps\\switch            (0.6.0, ex super bridge)
-  --xtouch      apps\\xtouch-lv1        (0.9.8, X-Touch – LV1)
+  --xtouch      apps\\xtouch-lv1        (0.9.9, X-Touch – LV1)
   --xtouchqlc   apps\\xtouch-qlcplus    (0.1.0)
   --gainrecall  apps\\x32-gain-recall   (3.3.0)
   --pusharena   apps\\push-arena        (0.2.4, ex pxr ; venv Python 3.12 à lui : apps\\push-arena\\.venv, voir
@@ -185,6 +186,8 @@ def main():
     ap.add_argument("--pusharena", default=os.path.join(apps, "push-arena"))
     for m in ("hub", "switch", "xtouch", "xtouchqlc", "gainrecall", "pusharena"):
         ap.add_argument("--sans-" + m, action="store_true", help="garder la compilation précédente de " + m)
+    ap.add_argument("--sans-installeur", action="store_true",
+                    help="modules seulement, dans build\\out (essai d'une petite modif sans réinstaller SuperHub)")
     a = ap.parse_args()
     ver = version()
     os.makedirs(OUT, exist_ok=True)
@@ -202,6 +205,9 @@ def main():
             continue
         print("== %s" % nom)
         faire()
+    if a.sans_installeur:
+        print("Pas d'installeur (--sans-installeur) : modules dans %s" % OUT)
+        return 0
     installeur(ver, ico, assembler(ver))
     return 0
 

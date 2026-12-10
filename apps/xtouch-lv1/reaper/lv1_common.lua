@@ -143,7 +143,7 @@ local seen_t, seen_at = nil, nil            -- dernier « t » lu et heure local
 -- {ab = "A" | "B" | nil (inconnu), bpatch = n}
 function M.lv1_state(dir, now, wall)
   now = now or reaper.time_precise()
-  local st = {ab = nil, bpatch = 0, sel = nil}
+  local st = {ab = nil, bpatch = 0, sel = nil, show = ""}
   local text = M.read(dir .. "lv1_state.txt")
   if not text then return st end
   local kv = {}
@@ -160,6 +160,7 @@ function M.lv1_state(dir, now, wall)
   if kv.ab == "A" or kv.ab == "B" then st.ab = kv.ab end
   st.bpatch = tonumber(kv.bpatch) or 0
   st.sel = tonumber(kv.sel)                -- R3 : entrée LV1 sélectionnée (0-based), -1 = autre chose / rien
+  st.show = kv.show or ""                  -- R4 : nom de la session ouverte dans la LV1 ("" = inconnu)
   return st
 end
 
@@ -370,6 +371,51 @@ function M.select_input(ch)
   reaper.Main_OnCommand(40913, 0)          -- Track: Vertical scroll selected tracks into view
   reaper.SetMixerScroll(tr)
   return true
+end
+
+-- ── R4 session automatique (2026-12-10, choix de Joseph) ──────────────────────────────────────────────────────────
+-- Projet jamais enregistré + pistes armées -> enregistré sous « AAAA-MM-JJ HHMM <session LV1> » dans
+-- Documents\REAPER Shows\<même nom>\ (les prises vont alors dans ce dossier). Jamais pendant un enregistrement,
+-- jamais un projet qui a déjà un fichier.
+function M.safe_name(s)
+  s = (s or ""):gsub('[\\/:%*%?"<>|%c]', "_"):gsub("^%s+", ""):gsub("%s+$", "")
+  return s
+end
+
+function M.untitled()
+  local proj, fn = reaper.EnumProjects(-1, "")
+  return proj, (fn or "") == ""
+end
+
+function M.any_armed()
+  for i = 0, reaper.CountTracks(0) - 1 do
+    if reaper.GetMediaTrackInfo_Value(reaper.GetTrack(0, i), "I_RECARM") >= 1 then return true end
+  end
+  return false
+end
+
+-- Rend (chemin du .rpp, nom) pour la session LV1 show (peut être "").
+function M.show_project_path(show)
+  local name = os.date("%Y-%m-%d %H%M")
+  local s = M.safe_name(show)
+  if s ~= "" then name = name .. " " .. s end
+  local docs = (os.getenv("USERPROFILE") or "C:\\Users\\Public") .. "\\Documents\\REAPER Shows\\"
+  return docs .. name .. "\\" .. name .. ".rpp", name
+end
+
+-- Régions de scène d'une prise [t0, t1] : une par marqueur de scène (liste triée {pos, name}), jusqu'au suivant,
+-- la dernière jusqu'à t1. Rend une liste {pos, rend, name}.
+function M.scene_regions(markers, t0, t1)
+  local inside = {}
+  for _, m in ipairs(markers) do
+    if m.pos >= t0 - 0.01 and m.pos < t1 then inside[#inside + 1] = m end
+  end
+  local out = {}
+  for i, m in ipairs(inside) do
+    local rend = inside[i + 1] and inside[i + 1].pos or t1
+    if rend > m.pos then out[#out + 1] = {pos = m.pos, rend = rend, name = m.name} end
+  end
+  return out
 end
 
 return M

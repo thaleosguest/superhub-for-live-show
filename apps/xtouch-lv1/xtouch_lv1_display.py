@@ -73,7 +73,7 @@ from bridge.lv1_watch import FollowsView, LV1Clicker, LayerModeWatcher, ViewFoll
 from bridge.buttons import layer_leds, view_leds, ButtonControl
 from bridge.reaper import TransportControl, ACT_REAPER_SAVE_AS, AppControl, ReaperKeys
 
-VERSION = "0.9.8"
+VERSION = "0.9.9"
 # Dossier des fichiers de Joseph (réglages, courbe, journaux, reaper/) : à côté de l'exe une fois compilé (build.py)
 HERE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 COLOR_FILE = os.path.join(HERE, "xtouch_couleurs.json")
@@ -1565,6 +1565,18 @@ def rtp_log(msg):
     JOURNAL.mark(msg.strip())
 
 
+def lv1_show_name():
+    """R4 : nom de la session ouverte dans la LV1 (titre de sa fenêtre), "" si inconnu ou hors Windows."""
+    if sys.platform != "win32":
+        return ""
+    try:
+        import reaper_scenes
+        from lv1.screen import windows
+        return reaper_scenes.lv1_session_name(t for _, t in windows())
+    except Exception:                                    # noqa: BLE001 (lecture des fenêtres : jamais bloquant)
+        return ""
+
+
 class App:
     """Le pont en marche (étape 9 du refactor, 19/10/2026 : remplace le corps de main()).
 
@@ -1603,6 +1615,7 @@ class App:
         self.woke = []                   # message reçu pendant l'attente de fin de tour, traité au début du suivant
         self.tracks_sent = 0.0
         self.vsc_state = (None, 0)          # (entrées sur B, canaux hors diagonale B) pour lv1_state.txt
+        self.lv1_show = ""                  # R4 : session ouverte dans la LV1 (titre de sa fenêtre)
         self.diag_t, self.diag_warn = 0.0, None   # dernière vérification de la diagonale B, alerte affichée
         self.diag_bad = None             # canaux dont l'entrée B sort de la diagonale (None : inconnu)
         self.recall_until, self.recall_sent, self.recall_touched = 0.0, 0.0, None
@@ -2199,10 +2212,12 @@ class App:
                     on_b = state.on_b
                 bad = self.diag_bad if overlay else diagonal_problems(state)
                 self.vsc_state = (on_b, len(bad) if (on_b and bad) else 0)
+                self.lv1_show = lv1_show_name()                # R4 : session LV1 -> nom du projet REAPER
             # R3 sélection croisée : la sélection du pont (LV1 lue à l'écran, Select de la X-Touch) part aussitôt
             with state.lock:
                 sel = state.selected
-            self.scene_bridge.write_state(*self.vsc_state, sel=sel[1] if sel and sel[0] == 0 else -1)
+            self.scene_bridge.write_state(*self.vsc_state, sel=sel[1] if sel and sel[0] == 0 else -1,
+                                          show=self.lv1_show)
             while True:                                        # piste cliquée dans REAPER -> sélection LV1
                 try:
                     ch = self.scene_bridge.selections.get_nowait()

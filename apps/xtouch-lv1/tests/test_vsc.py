@@ -8,6 +8,7 @@ sys.path.insert(0, sys.argv[1])
 import lv1_probe as P
 import xtouch_probe as X
 import xtouch_lv1_display as D
+D.lv1_show_name = lambda: ""                     # R4 : jamais la vraie fenêtre de la LV1 dans un test
 import reaper_scenes as RS
 
 ok = True

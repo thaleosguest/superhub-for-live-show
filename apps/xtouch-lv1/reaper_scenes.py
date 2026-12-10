@@ -35,6 +35,20 @@ STATE_EVERY = 2.0                         # s : état réécrit même sans chang
 COMMANDS = ("flip",)                      # commandes acceptées de REAPER
 XT_CMD_FILE, RS_FILE = "xtouch_cmd.txt", "reaper_state.txt"   # touches WRITE / READ / TRIM (2026-12-09)
 XT_COMMANDS = ("arm", "mon", "sync")
+def lv1_session_name(titles):
+    """R4 : nom de la session ouverte dans la LV1, lu dans les titres des fenêtres (« eMotion LV1 : Nom* », étoile =
+    changements non enregistrés, comme Gain Recall) ; "" si aucune."""
+    for title in titles:
+        t = (title or "").strip()
+        if t.startswith("eMotion LV1"):
+            rest = t[len("eMotion LV1"):].strip()
+            if rest.startswith(":"):
+                name = rest[1:].strip().rstrip("*").strip()
+                if name:
+                    return name.replace("\t", " ").replace("\n", " ")
+    return ""
+
+
 SEL_ECHO = 3.0                            # s : R3, sélection renvoyée par REAPER après la nôtre = écho
 RS_MAX_AGE = 6.0                          # s : reaper_state.txt inchangé depuis plus longtemps = REAPER arrêté
 
@@ -137,15 +151,17 @@ class SceneBridge:
                 kv[k] = v
         return (kv, text) if "t" in kv and "arm" in kv and "mon" in kv else (None, None)
 
-    def write_state(self, ab, bpatch, now=None, sel=-1):
+    def write_state(self, ab, bpatch, now=None, sel=-1, show=""):
         """État A/B de la LV1 pour REAPER (lv1_state.txt) : ab = True (B) / False (A) / None (inconnu), bpatch =
-        nombre de canaux hors diagonale B, sel = entrée LV1 sélectionnée (0-based, -1 = autre chose ; R3).
+        nombre de canaux hors diagonale B, sel = entrée LV1 sélectionnée (0-based, -1 = autre chose ; R3), show = nom
+        de la session LV1 (R4, nom du projet REAPER).
         Réécrit au changement, sinon toutes les STATE_EVERY s."""
         now = time.time() if now is None else now
-        key = ("?" if ab is None else ("B" if ab else "A"), int(bpatch or 0), int(sel))
+        key = ("?" if ab is None else ("B" if ab else "A"), int(bpatch or 0), int(sel), show or "")
         if key == self._state_last and now - self._state_t < STATE_EVERY:
             return False
-        text = "ab\t%s\nbpatch\t%d\nsel\t%d\nt\t%d\n" % (key[0], key[1], key[2], int(now))
+        text = "ab\t%s\nbpatch\t%d\nsel\t%d\n%st\t%d\n" % (key[0], key[1], key[2],
+                                                         "show\t%s\n" % key[3] if key[3] else "", int(now))
         path = os.path.join(self.folder, STATE_FILE)
         try:
             with open(path + ".tmp", "w", encoding="utf-8", newline="\n") as f:
@@ -153,7 +169,7 @@ class SceneBridge:
             os.replace(path + ".tmp", path)
         except OSError:
             return False
-        if key[2] != (self._state_last or (0, 0, None))[2] and key[2] >= 0:
+        if key[2] != (self._state_last or (0, 0, None, ""))[2] and key[2] >= 0:
             self.sel_sent[key[2]] = now                  # REAPER va la renvoyer : ce n'est pas un clic dans REAPER
         if key[:2] != (self._state_last or ())[:2]:
             self.mark("-> Reaper état LV1 : entrées sur %s, diagonale B : %d hors place" % key[:2])
