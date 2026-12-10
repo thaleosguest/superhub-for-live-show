@@ -22,13 +22,16 @@ class GainControl:
     Choix de Joseph (14/10/2026) : le gain X32 passe par x32-gain-recall (xgr_link), pas directement à la X32.
     48 V : il faut TENIR Rec PHANTOM_HOLD s (relâchement après) pour basculer, un appui bref ne fait rien
     (protection des micros à ruban). LED Rec = état 48 V réel, toujours (pas seulement en mode gain)."""
-    STEP_DB = 0.5
+    STEP_DB = 0.5                     # pas du préampli X32 et du trim LV1
     PHANTOM_HOLD = 1.0
 
-    PAN_STEP = 3.0 / 45.0             # 1 cran = 3 pas de l'échelle LV1 (L45..R45) ; « pas assez sensible » à 1
-    PAN_FAST = 0.08                   # s : crans plus rapprochés -> pas doublé
+    # 0.9.6, recalibrage (Joseph, 2026-12-10 : « les potards sont trop sensibles sur LV1 pour le gain, pareil pour le
+    # pan ») : relevé du journal, un tour rapide donnait 3 dB d'un coup (-6 crans) et 12 pas de pan par message.
+    GAIN_CRANS = 2                    # crans d'encodeur par pas de 0,5 dB (gain X32 et trim) : 6 dB par tour
+    MAX_CRANS = 3                     # crans comptés au plus par message (la X-Touch en envoie jusqu'à 7 si on tourne vite)
+    PAN_STEP = 2.0 / 45.0             # 1 cran = 2 pas de l'échelle LV1 (L45..R45) ; 3 + doublé si rapide : trop sensible
     PAN_HOLD = 0.5                    # s : retours LV1 de pan ignorés après notre envoi
-    TRIM_STEP = 0.5                   # dB par cran (comme le gain X32)
+    TRIM_STEP = STEP_DB
     TRIM_RANGE = (-30.0, 30.0)        # bornes locales ; la LV1 borne elle-même et renvoie la vraie valeur
 
     def __init__(self, state, link, write=True, lv1=None):
@@ -37,7 +40,7 @@ class GainControl:
         self.mode = False                 # mode gain (TRACK) : X32 si la tranche a un préampli, sinon trim
         self.pan_mode = True              # mode pan (PAN) : le mode de départ, comme le contrôleur LV1 (Joseph, 10/11)
         self.trim_mode = False            # mode trim LV1 forcé (2e appui sur TRACK, Joseph 19/10) ; appui encodeur = phase
-        self.pan_last = {}                # tranche -> instant du dernier cran (accélération)
+        self.reste = {}                   # (piste, côté) -> crans pas encore convertis en pas de 0,5 dB
         self.rec_down = {}                # tranche -> instant d'appui sur Rec
         self.side = {}                    # piste stéréo -> 0 (L, défaut) / 1 (R) : appui encodeur ; jamais les deux
         self.warned = set()
@@ -78,8 +81,7 @@ class GainControl:
             return True
         if self.pan_mode and kind == 0xB0 and CC_VPOT <= d1 < CC_VPOT + 8:
             strip = 8 * unit + (d1 - CC_VPOT)
-            n = d2 & 0x0F
-            delta = -n if d2 & 0x40 else n
+            delta = self.crans(d2)
             e = entries[strip] if strip < len(entries) else None
             if e is None or not delta:
                 return True
@@ -88,18 +90,14 @@ class GainControl:
             if cur is None:
                 self._warn("pan de départ inconnu pour %s : encodeur sans effet (bouge-le une fois sur la LV1)" % (e,))
                 return True
-            fast = t - self.pan_last.get(strip, 0) < self.PAN_FAST
-            self.pan_last[strip] = t
-            step = self.PAN_STEP * (2 if fast else 1)
-            self._set_pan(e, max(-1.0, min(1.0, round((cur + delta * step) * 45) / 45.0)),
-                          "encodeur %d %+d%s" % (strip + 1, delta, " rapide" if fast else ""))
+            self._set_pan(e, max(-1.0, min(1.0, round((cur + delta * self.PAN_STEP) * 45) / 45.0)),
+                          "encodeur %d %+d" % (strip + 1, delta))
             return True
         if self.mode and kind == 0xB0 and CC_VPOT <= d1 < CC_VPOT + 8:
             strip = 8 * unit + (d1 - CC_VPOT)
             e = entries[strip] if strip < len(entries) else None
             if e is not None and not self.uses_x32(e):     # GAIN sans préampli X32 : trim (comme le contrôleur LV1)
-                n = d2 & 0x0F
-                self._trim_turn(e, -n if d2 & 0x40 else n, strip)
+                self._trim_turn(e, self.crans(d2), strip)
                 return True
         if self.trim_mode and kind == 0x90 and NOTE_VPOT_PUSH <= d1 < NOTE_VPOT_PUSH + 8:
             strip = 8 * unit + (d1 - NOTE_VPOT_PUSH)
@@ -118,10 +116,9 @@ class GainControl:
             return True
         if self.trim_mode and kind == 0xB0 and CC_VPOT <= d1 < CC_VPOT + 8:
             strip = 8 * unit + (d1 - CC_VPOT)
-            n = d2 & 0x0F
             e = entries[strip] if strip < len(entries) else None
             if e is not None:
-                self._trim_turn(e, -n if d2 & 0x40 else n, strip)
+                self._trim_turn(e, self.crans(d2), strip)
             return True
         if kind == 0x90 and NOTE_VPOT_PUSH <= d1 < NOTE_VPOT_PUSH + 8:
             strip = 8 * unit + (d1 - NOTE_VPOT_PUSH)
@@ -133,16 +130,16 @@ class GainControl:
             return True
         if kind == 0xB0 and CC_VPOT <= d1 < CC_VPOT + 8:
             strip = 8 * unit + (d1 - CC_VPOT)
-            n = d2 & 0x0F
-            delta = -n if d2 & 0x40 else n
+            delta = self.crans(d2)
             e = entries[strip] if strip < len(entries) else None
             if not self.mode or e is None or not delta:
                 return True
             if not self.link:
                 self._warn("pas de lien x32-gain-recall")
                 return True
-            if self.write:
-                new = self.link.nudge(e, delta * self.STEP_DB, self.side.get(e))
+            pas = self.pas_gain((e, self.side.get(e, 0)), delta)
+            if self.write and pas:
+                new = self.link.nudge(e, pas * self.STEP_DB, self.side.get(e))
                 JOURNAL.mark("XT encodeur %d %+d -> gain %s %s" % (strip + 1, delta, e, new))
                 if new is None:
                     self._warn("piste %s : pas de préampli X32 (ou gains pas encore lus)" % (e,))
@@ -171,16 +168,33 @@ class GainControl:
             return True
         return False
 
+    def crans(self, d2):
+        """Message d'encodeur X-Touch -> crans signés, bornés à ±MAX_CRANS (bit 0x40 = sens, 4 bits bas = nombre)."""
+        n = min(d2 & 0x0F, self.MAX_CRANS)
+        return -n if d2 & 0x40 else n
+
+    def pas_gain(self, cle, delta):
+        """Crans -> pas de 0,5 dB, GAIN_CRANS crans par pas ; le reste est gardé pour le cran suivant, et oublié quand
+        on change de sens (le retour en arrière répond tout de suite)."""
+        r = self.reste.get(cle, 0)
+        if r * delta < 0:
+            r = 0
+        r += delta
+        pas = int(r / self.GAIN_CRANS)            # vers zéro : -3 crans -> -1 pas, reste -1
+        self.reste[cle] = r - pas * self.GAIN_CRANS
+        return pas
+
     def _trim_turn(self, e, delta, strip):
         """Encodeur sur le trim LV1 (mode TRIM, ou GAIN sur une tranche sans préampli X32)."""
-        if not delta:
+        pas = self.pas_gain((e, "trim"), delta) if delta else 0
+        if not pas:
             return
         with self.state.lock:
             t = self.state.track(*e)
             cur = t.get("trim", {}).get(0)
             if cur is None:
                 cur = 0.0                     # pas encore reçu : la LV1 l'envoie à la connexion ; 0 par défaut
-            new = max(self.TRIM_RANGE[0], min(self.TRIM_RANGE[1], round((cur + delta * self.TRIM_STEP) * 2) / 2))
+            new = max(self.TRIM_RANGE[0], min(self.TRIM_RANGE[1], round((cur + pas * self.TRIM_STEP) * 2) / 2))
             t.setdefault("trim", {})[0] = new
             if t.get("stereo"):
                 t["trim"][1] = new

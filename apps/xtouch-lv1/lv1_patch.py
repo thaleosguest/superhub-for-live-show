@@ -70,7 +70,10 @@ class Screen:
         if hwnd and u.PrintWindow(hwnd, mdc, 3):          # PW_CLIENTONLY | PW_RENDERFULLCONTENT
             self.source = "fenêtre LV1"
         else:
-            g.BitBlt(mdc, 0, 0, self.w, self.h, sdc, 0, 0, 0x00CC0020)
+            # copie de l'écran là où est la LV1 (0.9.5 : sur un 2e écran, sa zone client commence ailleurs qu'en 0, 0)
+            r = LC.client_rect(hwnd) if hwnd else None
+            x0, y0 = (r[0], r[1]) if r else (0, 0)
+            g.BitBlt(mdc, 0, 0, self.w, self.h, sdc, x0, y0, 0x00CC0020)
 
         class BIH(ctypes.Structure):
             _fields_ = [("biSize", wt.DWORD), ("biWidth", ctypes.c_long), ("biHeight", ctypes.c_long),
@@ -101,7 +104,9 @@ def read_grid(sc=None):
     t = LC.Target(1)
     if not t.hwnd:
         return None, "fenêtre LV1 introuvable"
-    if t.rect != (0, 0, 1920, 1080):
+    # plein écran 1920x1080 sur N'IMPORTE QUEL écran (0.9.5, bug de Joseph du 2026-12-10 : LV1 sur l'écran de gauche,
+    # zone client en (-1920, 0) -> REALIGN refusé) : les clics sont des messages en coordonnées de la fenêtre
+    if not t.rect or tuple(t.rect[2:]) != (1920, 1080):
         return None, "LV1 pas en plein écran 1920x1080 (%s)" % (t.rect,)
     sc = sc or Screen(t.hwnd)
     tab = [n for n, x in LC.TABS.items() if close(sc.px(x, LC.TAB_READ_Y), LC.TAB_ACTIVE)]

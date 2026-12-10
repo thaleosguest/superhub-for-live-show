@@ -62,8 +62,9 @@ def press(note):
 press(D.NOTE_TRACK)
 check("TRACK -> GAIN", g.mode_name() == "gain" and not g.pan_mode)
 entries = [(0, 0), (0, 1)] + [None] * 14
-g.on_midi(0, 0xB0, D.CC_VPOT + 1, 0x02, 0.0, entries, None)          # In 2 : pas de préampli -> trim +1.0
-check("GAIN sans préampli X32 = trim", lv1.sent == [("/SetTrackTrim", [0, 1, 0, 1.0])])
+for _ in range(2):                                                 # In 2 : pas de préampli -> trim +1.0
+    g.on_midi(0, 0xB0, D.CC_VPOT + 1, 0x02, 0.0, entries, None)      # (0.9.6 : 2 crans par 0,5 dB)
+check("GAIN sans préampli X32 = trim", lv1.sent[-1:] == [("/SetTrackTrim", [0, 1, 0, 1.0])])
 bot = [""] * 16
 rings, recs = g.frame(entries, bot)
 check("GAIN : affichage X32 / trim", bot[0].strip().startswith("+10") and bot[1] == "T+1.0" and rings[1] == 0x16)

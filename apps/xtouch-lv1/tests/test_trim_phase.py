@@ -57,10 +57,11 @@ check("sans Gain Recall : directement trim", g2.trim_mode and not g2.mode)
 g2.on_midi(0, *TRACK, 0.0, entries, None)
 check("sans Gain Recall : puis normal", not g2.trim_mode)
 
-# trim : encodeur 2 (mono) +2 crans, encodeur 1 (stéréo) -1 cran
+# trim : encodeur 2 (mono) +4 crans, encodeur 1 (stéréo) -2 crans (0.9.6 : 2 crans par 0,5 dB)
 midi(*TRACK); midi(*TRACK)
+midi(0xB0, D.CC_VPOT + 1, 0x02); lv1.sent.clear()
 midi(0xB0, D.CC_VPOT + 1, 0x02)
-midi(0xB0, D.CC_VPOT + 0, 0x41)
+midi(0xB0, D.CC_VPOT + 0, 0x42)
 check("mono : /SetTrackTrim 0 1 0 +1.0", lv1.sent[0] == ("/SetTrackTrim", [0, 1, 0, 1.0]))
 check("stéréo : 3e argument 1, -0.5", lv1.sent[1] == ("/SetTrackTrim", [0, 0, 1, -0.5]))
 bot = [""] * 16

@@ -190,7 +190,7 @@ Elle servira à l'étape 4 (gain X32, EQ…).
 **X/M32 Gain Recall doit tourner** et être connecté à la console : le pont lui passe les réglages
 (il connaît déjà quel préampli X32 alimente quel canal LV1).
 - **TRACK** : encodeurs en mode **GAIN** (LED TRACK allumée), comme le contrôleur LV1 : chaque encodeur règle le
-  gain du préampli X32 de sa tranche, 0,5 dB par cran ; une tranche **sans préampli X32** règle le **trim** de la LV1
+  gain du préampli X32 de sa tranche, 0,5 dB tous les 2 crans (6 dB par tour) ; une tranche **sans préampli X32** règle le **trim** de la LV1
   (« T+3.5 »). La ligne du bas affiche la valeur, la couronne la montre. 2e appui sur TRACK : **TRIM** sur toutes les
   tranches (LED TRACK qui clignote, appui encodeur = **phase**, LED Rec = phase inversée). 3e appui : retour au **PAN**
   (le mode de départ).
@@ -210,7 +210,7 @@ Elle servira à l'étape 4 (gain X32, EQ…).
 
 ## PAN
 
-**PAN** (mode de départ, comme le contrôleur LV1) : encodeurs sur le pan des tranches (LED PAN). 1 cran = 1 pas de la LV1,
+**PAN** (mode de départ, comme le contrôleur LV1) : encodeurs sur le pan des tranches (LED PAN). 1 cran = 2 pas de la LV1 (L45 à R45 en 2 tours environ),
 **appui sur l'encodeur = centre**. Écran : « L45 », « C », « R12 ». Le pan de départ des entrées est lu dans la
 base de la LV1 ; s'il est inconnu (« ? », ex. bus), l'encodeur ne fait rien tant que le pan n'a pas bougé une fois.
 
@@ -406,7 +406,7 @@ Entrée B de la n-ième ligne (voie) de la grille = canal n du pilote SoundGrid 
 diagonale à la main (un glisser de la première case jusqu'en bas à droite).
 Ouvre **Patch › Input › Input B** (grille en haut à gauche) : une carte « INPUT B PATCH » apparaît à droite des
 vignettes d'appareils. Bouton **REALIGN** (ou **ENTER** de la X-Touch) : le pont sélectionne la vignette du pilote,
-vérifie que sa grille correspond à la base, puis refait la diagonale (clics à la suite, 2e passe si besoin). En ligne de commande (PowerShell administrateur) :
+vérifie que sa grille correspond à la base, puis refait la diagonale (clics à la suite, 2e passe si besoin). La LV1 doit être en plein écran 1920x1080, sur n'importe quel écran. En ligne de commande (PowerShell administrateur) :
 `py lv1_patch.py lire`, `py lv1_patch.py diagonale` (voir), `py lv1_patch.py diagonale --go` (faire).
 
 ## DISPLAY et SAVE
